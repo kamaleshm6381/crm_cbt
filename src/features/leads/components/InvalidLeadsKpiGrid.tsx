@@ -1,46 +1,38 @@
 import {
   AlertTriangle,
+  Archive,
   Clock,
   PhoneOff,
 } from "lucide-react";
 import { StatCard } from "@/components/common/stat-card";
-
-export type InvalidLeadsKpiFilterKey =
-  | "all"
-  | "high_priority"
-  | "recent";
+import { ResponsiveGrid } from "@/components/layout/responsive-grid";
 
 export interface InvalidLeadsKpiGridProps {
   readonly totalInvalid: number;
   readonly highPriorityCount: number;
   readonly recentCount: number;
+  readonly olderCount?: number;
   readonly isLoading?: boolean;
-  readonly activeKpi?: InvalidLeadsKpiFilterKey;
-  readonly onKpiClick?: (key: InvalidLeadsKpiFilterKey) => void;
 }
 
 export function InvalidLeadsKpiGrid({
   totalInvalid,
   highPriorityCount,
   recentCount,
+  olderCount,
   isLoading = false,
-  activeKpi = "all",
-  onKpiClick,
 }: InvalidLeadsKpiGridProps) {
+  const resolvedOlder =
+    olderCount ?? Math.max(0, totalInvalid - recentCount);
+
   return (
-    <section
-      aria-label="Invalid leads KPI overview"
-      className="grid gap-4 sm:grid-cols-3"
-    >
+    <ResponsiveGrid columns={4} gap="md">
       <StatCard
         label="Total Invalid Leads"
         value={totalInvalid.toLocaleString("en-US")}
         icon={<PhoneOff className="size-5" />}
         tone="danger"
-        description="Wrong or disconnected numbers"
         isLoading={isLoading}
-        isSelected={activeKpi === "all"}
-        onClick={onKpiClick ? () => onKpiClick("all") : undefined}
       />
 
       <StatCard
@@ -48,10 +40,7 @@ export function InvalidLeadsKpiGrid({
         value={highPriorityCount.toLocaleString("en-US")}
         icon={<AlertTriangle className="size-5" />}
         tone={highPriorityCount > 0 ? "warning" : "default"}
-        description="High or urgent priority leads"
         isLoading={isLoading}
-        isSelected={activeKpi === "high_priority"}
-        onClick={onKpiClick ? () => onKpiClick("high_priority") : undefined}
       />
 
       <StatCard
@@ -59,11 +48,16 @@ export function InvalidLeadsKpiGrid({
         value={recentCount.toLocaleString("en-US")}
         icon={<Clock className="size-5" />}
         tone="default"
-        description="Marked invalid in past 7 days"
         isLoading={isLoading}
-        isSelected={activeKpi === "recent"}
-        onClick={onKpiClick ? () => onKpiClick("recent") : undefined}
       />
-    </section>
+
+      <StatCard
+        label="Older Records"
+        value={resolvedOlder.toLocaleString("en-US")}
+        icon={<Archive className="size-5" />}
+        tone="default"
+        isLoading={isLoading}
+      />
+    </ResponsiveGrid>
   );
 }

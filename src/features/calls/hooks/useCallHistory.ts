@@ -18,7 +18,13 @@ import {
 
 const emptySubscribe = () => () => { };
 
-export function useCallHistory() {
+export interface UseCallHistoryOptions {
+  readonly onlyNewLeads?: boolean;
+}
+
+export function useCallHistory({
+  onlyNewLeads = false,
+}: UseCallHistoryOptions = {}) {
   const queryClient = useQueryClient();
   const leadsMgmt = useLeadsManagement();
 
@@ -103,32 +109,39 @@ export function useCallHistory() {
       });
   }, [allEnrichedCalls, employees, leadsMgmt.leads]);
 
-  // Include every logged call record across all outcomes alongside uncalled new leads
+  // In Call Management (onlyNewLeads), show only uncalled NEW leads; once called or updated, they move out.
   const enrichedCalls = useMemo(() => {
-    return [...newLeadRows, ...allEnrichedCalls].sort((a, b) =>
+    const source = onlyNewLeads
+      ? newLeadRows
+      : [...newLeadRows, ...allEnrichedCalls];
+    return [...source].sort((a, b) =>
       b.call.calledAt.localeCompare(a.call.calledAt),
     );
-  }, [allEnrichedCalls, newLeadRows]);
+  }, [allEnrichedCalls, newLeadRows, onlyNewLeads]);
+
+  const analyticsSource = onlyNewLeads ? allEnrichedCalls : enrichedCalls;
 
   const overviewStats = useMemo(
     () =>
       computeCallHistoryOverviewStats(
-        enrichedCalls,
+        analyticsSource,
         referenceDate,
         leadsMgmt.followUps.length,
         leadsMgmt.followUps.filter((fu) => fu.status === "PENDING").length,
       ),
-    [enrichedCalls, leadsMgmt.followUps, referenceDate],
+    [analyticsSource, leadsMgmt.followUps, referenceDate],
   );
 
   const employeeCallStats = useMemo(
-    () => buildEmployeeCallStats(employees, enrichedCalls),
-    [employees, enrichedCalls],
+    () => buildEmployeeCallStats(employees, analyticsSource),
+    [analyticsSource, employees],
   );
 
   return {
     calls: leadsMgmt.calls,
     enrichedCalls,
+    callLogRows: allEnrichedCalls,
+    newLeadsCount: newLeadRows.length,
     leads: leadsMgmt.leads,
     employees,
     leadEmployees: leadsMgmt.employees,
@@ -139,6 +152,8 @@ export function useCallHistory() {
     employeeCallStats,
     referenceDate,
     isLoading: leadsMgmt.isLoading,
+    updateLead: leadsMgmt.updateLead,
+    assignLeads: leadsMgmt.assignLeads,
     logCallActivity: leadsMgmt.logCallActivity,
     changeLeadStatus: leadsMgmt.changeLeadStatus,
   };

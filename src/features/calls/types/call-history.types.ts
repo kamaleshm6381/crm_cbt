@@ -3,11 +3,21 @@ import type {
   LeadCallRecord,
   LeadFollowUpRecord,
   LeadFollowUpStatus,
+  LeadManagementPriority,
   LeadManagementSource,
   LeadMeetingRecord,
   LeadRecord,
   LeadStatus,
 } from "@/features/leads/types/lead.types";
+
+export const CALL_ASSIGNMENT_FILTER_OPTIONS = [
+  "all",
+  "assigned",
+  "unassigned",
+] as const;
+
+export type CallAssignmentFilter =
+  (typeof CALL_ASSIGNMENT_FILTER_OPTIONS)[number];
 
 export const CALL_DURATION_FILTER_OPTIONS = [
   "all",
@@ -49,6 +59,8 @@ export interface CallHistoryFilterState {
   readonly duration: CallDurationBucket;
   readonly leadSource: LeadManagementSource | "all";
   readonly followUpRequired: CallFollowUpFilter;
+  readonly priorities: readonly LeadManagementPriority[];
+  readonly assignment: CallAssignmentFilter;
 }
 
 export interface CallHistoryEnrichedRow {

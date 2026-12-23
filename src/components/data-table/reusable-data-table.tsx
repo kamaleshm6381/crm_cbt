@@ -1,6 +1,13 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   columnFilteringFeature,
   createColumnHelper,
@@ -143,6 +150,81 @@ export function ReusableDataTable<TData extends RowData>({
     pageIndex: 0,
     pageSize: initialPageSize,
   });
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [scrollState, setScrollState] = useState<{
+    readonly hasOverflow: boolean;
+    readonly canScrollLeft: boolean;
+    readonly canScrollRight: boolean;
+    readonly progressPct: number;
+  }>({
+    hasOverflow: false,
+    canScrollLeft: false,
+    canScrollRight: false,
+    progressPct: 0,
+  });
+
+  const syncScrollState = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) {
+      return;
+    }
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const hasOverflow = maxScroll > 4;
+    const current = el.scrollLeft;
+    const canScrollLeft = current > 2;
+    const canScrollRight = current < maxScroll - 2;
+    const progressPct =
+      maxScroll > 0 ? Math.min(100, Math.max(0, (current / maxScroll) * 100)) : 0;
+
+    setScrollState((prev) => {
+      if (
+        prev.hasOverflow === hasOverflow &&
+        prev.canScrollLeft === canScrollLeft &&
+        prev.canScrollRight === canScrollRight &&
+        Math.abs(prev.progressPct - progressPct) < 1
+      ) {
+        return prev;
+      }
+      return {
+        hasOverflow,
+        canScrollLeft,
+        canScrollRight,
+        progressPct,
+      };
+    });
+  }, []);
+
+  const scrollHorizontally = useCallback((direction: "left" | "right") => {
+    const el = scrollContainerRef.current;
+    if (!el) {
+      return;
+    }
+    const step = Math.max(260, Math.round(el.clientWidth * 0.55));
+    el.scrollBy({
+      left: direction === "left" ? -step : step,
+      behavior: "smooth",
+    });
+  }, []);
+
+  const handleTrackClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      const el = scrollContainerRef.current;
+      if (!el) {
+        return;
+      }
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (rect.width <= 0) {
+        return;
+      }
+      const ratio = Math.min(
+        1,
+        Math.max(0, (event.clientX - rect.left) / rect.width),
+      );
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      el.scrollTo({ left: maxScroll * ratio, behavior: "smooth" });
+    },
+    [],
+  );
 
   const resolvedGlobalFilter =
     searchValue !== undefined ? searchValue : internalGlobalFilter;
@@ -289,6 +371,31 @@ export function ReusableDataTable<TData extends RowData>({
     totalRows,
   );
 
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) {
+      return;
+    }
+    const rafId = window.requestAnimationFrame(syncScrollState);
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncScrollState);
+      return () => {
+        window.cancelAnimationFrame(rafId);
+        window.removeEventListener("resize", syncScrollState);
+      };
+    }
+    const observer = new ResizeObserver(syncScrollState);
+    observer.observe(el);
+    const tableEl = el.querySelector("table");
+    if (tableEl) {
+      observer.observe(tableEl);
+    }
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [syncScrollState, rows.length, columnCount, isLoading]);
+
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       {searchable || toolbar ? (
@@ -309,11 +416,79 @@ export function ReusableDataTable<TData extends RowData>({
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
-        <Table>
-          <TableHeader className="bg-surface-subtle">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-card">
+        {scrollState.hasOverflow && !isLoading && rows.length > 0 ? (
+          <div className="flex items-center justify-between gap-3 border-b border-border/70 bg-surface-subtle/40 px-4 py-2">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="shrink-0 text-[11px] font-medium text-muted-foreground">
+                Columns View
+              </span>
+              <div
+                role="slider"
+                tabIndex={0}
+                aria-label="Horizontal table scroll position"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(scrollState.progressPct)}
+                onClick={handleTrackClick}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft") {
+                    event.preventDefault();
+                    scrollHorizontally("left");
+                  } else if (event.key === "ArrowRight") {
+                    event.preventDefault();
+                    scrollHorizontally("right");
+                  }
+                }}
+                title="Click along bar to jump left or right"
+                className="relative h-2 max-w-56 flex-1 cursor-pointer overflow-hidden rounded-full bg-primary/15"
+              >
+                <div
+                  className="h-full w-1/3 rounded-full bg-primary transition-[transform] duration-150 ease-out"
+                  style={{
+                    transform: `translateX(${scrollState.progressPct * 2}%)`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-xs"
+                disabled={!scrollState.canScrollLeft}
+                onClick={() => scrollHorizontally("left")}
+                aria-label="Scroll table columns left"
+                className="size-6.5 rounded-lg border-border/80 bg-surface shadow-xs disabled:opacity-40"
+              >
+                <ChevronLeft className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-xs"
+                disabled={!scrollState.canScrollRight}
+                onClick={() => scrollHorizontally("right")}
+                aria-label="Scroll table columns right"
+                className="size-6.5 rounded-lg border-border/80 bg-surface shadow-xs disabled:opacity-40"
+              >
+                <ChevronRight className="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        <Table
+          containerRef={scrollContainerRef}
+          onContainerScroll={syncScrollState}
+        >
+          <TableHeader className="bg-surface-subtle/70">
             {headerGroups.map((headerGroup) => (
-              <TableRow key={headerGroup.id} className="hover:bg-transparent">
+              <TableRow
+                key={headerGroup.id}
+                className="border-b border-border/80 hover:bg-transparent"
+              >
                 {headerGroup.headers.map((header) => {
                   const canSort = enableSorting && header.column.getCanSort();
                   const sortDirection = header.column.getIsSorted();
@@ -324,24 +499,29 @@ export function ReusableDataTable<TData extends RowData>({
                     <TableHead
                       key={header.id}
                       className={cn(
-                        "h-11 px-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase",
-                        isSelectColumn && "w-10 pr-2",
-                        isActionsColumn && "w-16 text-right",
+                        "h-11 px-4 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-muted-foreground uppercase",
+                        isSelectColumn && "w-10 pl-4 pr-2",
+                        isActionsColumn &&
+                          cn(
+                            "w-16 pl-2 pr-4 text-right",
+                            scrollState.hasOverflow &&
+                              "sticky right-0 z-10 border-l border-border/70 bg-surface-subtle/95 backdrop-blur-xs",
+                          ),
                       )}
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex items-center gap-1.5 rounded-sm text-left transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="inline-flex items-center gap-1.5 rounded-sm text-left whitespace-nowrap transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                           <table.FlexRender header={header} />
                           {sortDirection === "asc" ? (
-                            <ArrowUp className="size-3.5 text-primary" />
+                            <ArrowUp className="size-3.5 shrink-0 text-primary" />
                           ) : sortDirection === "desc" ? (
-                            <ArrowDown className="size-3.5 text-primary" />
+                            <ArrowDown className="size-3.5 shrink-0 text-primary" />
                           ) : (
-                            <ArrowUpDown className="size-3.5 opacity-50" />
+                            <ArrowUpDown className="size-3.5 shrink-0 opacity-45" />
                           )}
                         </button>
                       ) : (
@@ -377,22 +557,32 @@ export function ReusableDataTable<TData extends RowData>({
                     onRowClick ? () => onRowClick(row.original) : undefined
                   }
                   className={cn(
-                    "transition-colors",
+                    "group/row border-b border-border/65 transition-colors hover:bg-[#F8F7FC] data-[state=selected]:bg-[#F1EFFF]/75 dark:hover:bg-white/[0.03]",
                     onRowClick && "cursor-pointer",
                   )}
                 >
-                  {row.getAllCells().map((cell) => (
-                    <TableCell
-                      key={cell.id}
-                      className={cn(
-                        "px-4 py-3 text-sm",
-                        cell.column.id === "__select__" && "w-10 pr-2",
-                        cell.column.id === "__actions__" && "w-16 text-right",
-                      )}
-                    >
-                      <table.FlexRender cell={cell} />
-                    </TableCell>
-                  ))}
+                  {row.getAllCells().map((cell) => {
+                    const isSelectCell = cell.column.id === "__select__";
+                    const isActionsCell = cell.column.id === "__actions__";
+
+                    return (
+                      <TableCell
+                        key={cell.id}
+                        className={cn(
+                          "px-4 py-3 text-[13.5px] leading-5",
+                          isSelectCell && "w-10 pl-4 pr-2",
+                          isActionsCell &&
+                            cn(
+                              "w-16 pl-2 pr-4 text-right",
+                              scrollState.hasOverflow &&
+                                "sticky right-0 z-10 border-l border-border/65 bg-card/95 backdrop-blur-xs transition-colors group-hover/row:bg-[#F8F7FC] group-data-[state=selected]/row:bg-[#F1EFFF]/90 dark:group-hover/row:bg-[#191d3f]",
+                            ),
+                        )}
+                      >
+                        <table.FlexRender cell={cell} />
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               ))
             ) : (

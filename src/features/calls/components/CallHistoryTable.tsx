@@ -1,9 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useRouter } from "next/navigation";
-import type { Route } from "next";
-import { ExternalLink, Phone, PhoneCall, RefreshCw } from "lucide-react";
+import { Phone, PhoneCall, RefreshCw, UserCheck } from "lucide-react";
 import { ActionDropdown } from "@/components/common/action-dropdown";
 import {
   createCrmColumnHelper,
@@ -25,9 +23,12 @@ export interface CallHistoryTableProps {
   readonly rows: readonly CallHistoryEnrichedRow[];
   readonly isLoading?: boolean;
   readonly hasActiveFilters?: boolean;
+  readonly onlyNewLeads?: boolean;
   readonly onViewDetails: (row: CallHistoryEnrichedRow) => void;
+  readonly onEditLead: (row: CallHistoryEnrichedRow) => void;
   readonly onLogCall: (row: CallHistoryEnrichedRow) => void;
   readonly onChangeStatus: (row: CallHistoryEnrichedRow) => void;
+  readonly onAssignEmployee: (row: CallHistoryEnrichedRow) => void;
   readonly onResetFilters: () => void;
 }
 
@@ -35,12 +36,14 @@ export function CallHistoryTable({
   rows,
   isLoading = false,
   hasActiveFilters = false,
+  onlyNewLeads = false,
   onViewDetails,
+  onEditLead,
   onLogCall,
   onChangeStatus,
+  onAssignEmployee,
   onResetFilters,
 }: CallHistoryTableProps) {
-  const router = useRouter();
 
   const columns = useMemo(
     () =>
@@ -72,11 +75,14 @@ export function CallHistoryTable({
           id: "companyName",
           header: "Company Name",
           cell: ({ row }) => (
-            <div className="min-w-40">
-              <p className="truncate font-medium text-foreground">
+            <div className="min-w-[175px] max-w-[215px]">
+              <p
+                title={row.original.companyName}
+                className="truncate font-medium text-foreground"
+              >
                 {row.original.companyName}
               </p>
-              <p className="font-mono text-[11px] text-muted-foreground">
+              <p className="truncate font-mono text-[11px] text-muted-foreground">
                 {row.original.call.leadId}
                 {row.original.lead ? ` · ${row.original.lead.source}` : ""}
               </p>
@@ -99,8 +105,8 @@ export function CallHistoryTable({
           cell: ({ row }) => {
             const { employee, employeeName, employeeActive } = row.original;
             return (
-              <div className="flex min-w-36 items-center gap-2">
-                <Avatar className="size-7 border border-border">
+              <div className="flex min-w-[150px] max-w-[190px] items-center gap-2">
+                <Avatar className="size-7 shrink-0 border border-border">
                   <AvatarFallback className="bg-primary/10 text-[11px] font-semibold text-primary">
                     {employee?.initials || getInitials(employeeName)}
                   </AvatarFallback>
@@ -190,7 +196,7 @@ export function CallHistoryTable({
           cell: ({ row }) => (
             <p
               title={row.original.call.notes}
-              className="max-w-60 truncate text-xs text-muted-foreground"
+              className="max-w-[230px] truncate text-xs text-muted-foreground"
             >
               {row.original.call.notes}
             </p>
@@ -215,8 +221,8 @@ export function CallHistoryTable({
       renderRowActions={(row) => (
         <ActionDropdown
           label={`${row.call.id} Actions`}
-          viewLabel="View Call Details"
           onView={() => onViewDetails(row)}
+          onEdit={() => onEditLead(row)}
           actions={[
             {
               id: "log-call-menu",
@@ -231,22 +237,25 @@ export function CallHistoryTable({
               onClick: () => onChangeStatus(row),
             },
             {
-              id: "open-lead",
-              label: `Open Lead (${row.call.leadId})`,
-              icon: <ExternalLink className="size-4" />,
-              separatorBefore: true,
-              onClick: () => {
-                router.push(`/admin/leads?leadId=${row.call.leadId}` as Route);
-              },
+              id: "assign-menu",
+              label: "Assign Employee",
+              icon: <UserCheck className="size-4" />,
+              onClick: () => onAssignEmployee(row),
             },
           ]}
         />
       )}
-      emptyTitle="No call records matched your filters"
+      emptyTitle={
+        onlyNewLeads && !hasActiveFilters
+          ? "No uncalled new leads waiting"
+          : "No call records matched your filters"
+      }
       emptyDescription={
         hasActiveFilters
           ? "Adjust or reset your active search and filter controls."
-          : "New leads and logged calls across all outcomes will appear here automatically."
+          : onlyNewLeads
+            ? "New leads awaiting their first call appear here. Once called or updated, they move automatically to their updated stage."
+            : "New leads and logged calls across all outcomes will appear here automatically."
       }
       emptyAction={
         hasActiveFilters ? (

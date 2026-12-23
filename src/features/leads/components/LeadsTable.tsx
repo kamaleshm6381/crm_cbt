@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import type { Route } from "next";
+import Link from "next/link";
 import type { RowSelectionState } from "@tanstack/react-table";
 import {
-  CalendarCheck2,
-  CalendarPlus,
+  FileText,
   PhoneCall,
   RefreshCw,
   UserCheck,
@@ -17,6 +18,7 @@ import {
 } from "@/components/data-table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { formatInrAmount } from "@/features/clients/utils/client-finance.utils";
 import { formatDate } from "@/lib/formatters";
 import type {
   LeadEmployee,
@@ -27,11 +29,21 @@ import type {
 import {
   formatLeadLocation,
   getEmployeeById,
+  getLocalDateInputValue,
   getRelevantScheduleForLead,
+  LEAD_MEETING_MODE_SHORT_LABELS,
 } from "../utils/lead-helpers";
 import { LeadStatusBadge } from "./LeadStatusBadge";
 
+const emptySubscribe = () => () => {};
 const columnHelper = createCrmColumnHelper<LeadRecord>();
+
+export interface LinkedClientSummary {
+  readonly id: string;
+  readonly businessName: string;
+  readonly quotationNumber?: string;
+  readonly quotationTotalInr?: number;
+}
 
 export interface LeadsTableProps {
   readonly leads: readonly LeadRecord[];
@@ -44,10 +56,12 @@ export interface LeadsTableProps {
   readonly onViewDetails: (lead: LeadRecord) => void;
   readonly onEditLead: (lead: LeadRecord) => void;
   readonly onAssignLead: (lead: LeadRecord) => void;
-  readonly onLogCall: (lead: LeadRecord) => void;
+  readonly onLogCall?: (lead: LeadRecord) => void;
   readonly onChangeStatus: (lead: LeadRecord) => void;
-  readonly onScheduleFollowUp: (lead: LeadRecord) => void;
-  readonly onScheduleMeeting: (lead: LeadRecord) => void;
+  readonly statusActionLabel?: string;
+  readonly clientByLeadId?: ReadonlyMap<string, LinkedClientSummary>;
+  readonly onAddQuotationToClient?: (lead: LeadRecord) => void;
+  readonly onDeleteLead?: (lead: LeadRecord) => void;
   readonly onResetFilters: () => void;
 }
 
@@ -64,10 +78,18 @@ export function LeadsTable({
   onAssignLead,
   onLogCall,
   onChangeStatus,
-  onScheduleFollowUp,
-  onScheduleMeeting,
+  statusActionLabel = "Change Status",
+  clientByLeadId,
+  onAddQuotationToClient,
+  onDeleteLead,
   onResetFilters,
 }: LeadsTableProps) {
+  const todayStr = useSyncExternalStore(
+    emptySubscribe,
+    () => getLocalDateInputValue(),
+    () => "2026-12-20",
+  );
+
   const columns = useMemo(
     () =>
       columnHelper.columns([
@@ -82,20 +104,79 @@ export function LeadsTable({
         columnHelper.accessor("businessName", {
           header: "Business Name",
           cell: ({ row }) => (
-            <div className="min-w-40">
-              <p className="font-medium text-foreground">
+            <div className="min-w-[180px] max-w-[220px]">
+              <p
+                title={row.original.businessName}
+                className="truncate font-medium text-foreground"
+              >
                 {row.original.businessName}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p
+                title={row.original.requiredService}
+                className="truncate text-xs text-muted-foreground"
+              >
                 {row.original.requiredService}
               </p>
             </div>
           ),
         }),
+        ...(onAddQuotationToClient
+          ? [
+              columnHelper.display({
+                id: "quotationClient",
+                header: "Quotation & Client",
+                cell: ({ row }) => {
+                  const linkedClient = clientByLeadId?.get(row.original.id);
+                  if (linkedClient) {
+                    return (
+                      <div className="flex flex-col items-start gap-1">
+                        <Link
+                          href={`/admin/clients/${linkedClient.id}` as Route}
+                          onClick={(event) => event.stopPropagation()}
+                          className="inline-flex"
+                        >
+                          <StatusBadge tone="success" size="sm" dot>
+                            Client · {linkedClient.id}
+                          </StatusBadge>
+                        </Link>
+                        {linkedClient.quotationNumber ? (
+                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                            {linkedClient.quotationNumber}
+                            {linkedClient.quotationTotalInr
+                              ? ` · ${formatInrAmount(linkedClient.quotationTotalInr)}`
+                              : ""}
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  }
+                  return (
+                    <Button
+                      type="button"
+                      size="xs"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onAddQuotationToClient(row.original);
+                      }}
+                      className="h-7 gap-1.5 shadow-xs"
+                    >
+                      <FileText className="size-3" aria-hidden="true" />
+                      <span>Add Quotation</span>
+                    </Button>
+                  );
+                },
+              }),
+            ]
+          : []),
         columnHelper.accessor("contactPerson", {
           header: "Contact Person",
           cell: ({ getValue }) => (
-            <span className="text-foreground">{getValue()}</span>
+            <span
+              title={getValue()}
+              className="block max-w-[160px] truncate text-foreground"
+            >
+              {getValue()}
+            </span>
           ),
         }),
         columnHelper.accessor("phone", {
@@ -109,14 +190,24 @@ export function LeadsTable({
         columnHelper.accessor("businessCategory", {
           header: "Business Category",
           cell: ({ getValue }) => (
-            <span className="text-muted-foreground">{getValue()}</span>
+            <span
+              title={getValue()}
+              className="block max-w-[165px] truncate text-muted-foreground"
+            >
+              {getValue()}
+            </span>
           ),
         }),
         columnHelper.accessor((row) => formatLeadLocation(row), {
           id: "location",
           header: "Location",
           cell: ({ getValue }) => (
-            <span className="text-muted-foreground">{getValue()}</span>
+            <span
+              title={getValue()}
+              className="block max-w-[180px] truncate text-muted-foreground"
+            >
+              {getValue()}
+            </span>
           ),
         }),
         columnHelper.accessor("source", {
@@ -174,38 +265,83 @@ export function LeadsTable({
             </div>
           ),
         }),
-        columnHelper.accessor(
-          (row) =>
-            getRelevantScheduleForLead(row, followUps, meetings)?.dateTime ??
-            "",
-          {
-            id: "scheduledAt",
-            header: "Scheduled Follow-up / Meeting",
-            cell: ({ row }) => {
-              const schedule = getRelevantScheduleForLead(
-                row.original,
-                followUps,
-                meetings,
-              );
-              if (!schedule) {
-                return <span className="text-xs text-muted-foreground">—</span>;
-              }
-              return (
-                <div className="flex flex-col items-start gap-1">
-                  <StatusBadge
-                    tone={schedule.kind === "MEETING" ? "default" : "warning"}
-                    size="sm"
-                  >
-                    {schedule.kind === "MEETING" ? "Meeting" : "Follow-up"}
-                  </StatusBadge>
-                  <span className="whitespace-nowrap text-xs font-medium text-foreground tabular-nums">
-                    {formatDate(schedule.dateTime, "MMM d, h:mm a")}
-                  </span>
-                </div>
-              );
-            },
-          },
-        ),
+        ...(onAddQuotationToClient
+          ? []
+          : [
+              columnHelper.accessor(
+                (row) =>
+                  getRelevantScheduleForLead(row, followUps, meetings)
+                    ?.dateTime ?? "",
+                {
+                  id: "scheduledAt",
+                  header: "Scheduled Follow-up / Meeting",
+                  cell: ({ row }) => {
+                    const schedule = getRelevantScheduleForLead(
+                      row.original,
+                      followUps,
+                      meetings,
+                    );
+                    if (schedule) {
+                      return (
+                        <div className="flex flex-col items-start gap-1">
+                          <StatusBadge
+                            tone={
+                              schedule.kind === "MEETING"
+                                ? "default"
+                                : "warning"
+                            }
+                            size="sm"
+                          >
+                            {schedule.kind === "MEETING"
+                              ? schedule.meetingMode
+                                ? `Meeting · ${LEAD_MEETING_MODE_SHORT_LABELS[schedule.meetingMode]}`
+                                : "Meeting"
+                              : "Follow-up"}
+                          </StatusBadge>
+                          <span className="whitespace-nowrap text-xs font-medium text-foreground tabular-nums">
+                            {formatDate(schedule.dateTime, "MMM d, h:mm a")}
+                          </span>
+                        </div>
+                      );
+                    }
+                    if (row.original.status === "IN_FUTURE") {
+                      const futureDate = row.original.futureContactDate;
+                      if (!futureDate) {
+                        return (
+                          <span className="text-xs text-muted-foreground">
+                            {row.original.futurePeriodLabel ||
+                              "Optional — No date"}
+                          </span>
+                        );
+                      }
+                      const isDueNow = futureDate <= todayStr;
+                      return (
+                        <div className="flex flex-col items-start gap-1">
+                          <StatusBadge
+                            tone={isDueNow ? "success" : "info"}
+                            size="sm"
+                            dot={isDueNow}
+                          >
+                            {isDueNow
+                              ? "Available to Talk Now"
+                              : "Future Scheduled"}
+                          </StatusBadge>
+                          <span className="whitespace-nowrap text-xs font-medium text-foreground tabular-nums">
+                            {formatDate(futureDate, "MMM d, yyyy")}
+                            {row.original.futurePeriodLabel
+                              ? ` · ${row.original.futurePeriodLabel}`
+                              : ""}
+                          </span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    );
+                  },
+                },
+              ),
+            ]),
         columnHelper.accessor("createdAt", {
           header: "Created / Activity",
           cell: ({ row }) => (
@@ -220,7 +356,14 @@ export function LeadsTable({
           ),
         }),
       ]),
-    [employees, followUps, meetings],
+    [
+      clientByLeadId,
+      employees,
+      followUps,
+      meetings,
+      onAddQuotationToClient,
+      todayStr,
+    ],
   );
 
   return (
@@ -242,16 +385,22 @@ export function LeadsTable({
           label={`${lead.id} Actions`}
           onView={() => onViewDetails(lead)}
           onEdit={() => onEditLead(lead)}
+          onDelete={onDeleteLead ? () => onDeleteLead(lead) : undefined}
+          deleteLabel="Delete Lead"
           actions={[
-            {
-              id: "log-call",
-              label: "Log Call",
-              icon: <PhoneCall className="size-4" />,
-              onClick: () => onLogCall(lead),
-            },
+            ...(onLogCall
+              ? [
+                  {
+                    id: "log-call",
+                    label: "Log Call",
+                    icon: <PhoneCall className="size-4" />,
+                    onClick: () => onLogCall(lead),
+                  },
+                ]
+              : []),
             {
               id: "change-status",
-              label: "Change Status",
+              label: statusActionLabel,
               icon: <RefreshCw className="size-4" />,
               onClick: () => onChangeStatus(lead),
             },
@@ -260,19 +409,6 @@ export function LeadsTable({
               label: "Assign Employee",
               icon: <UserCheck className="size-4" />,
               onClick: () => onAssignLead(lead),
-            },
-            {
-              id: "follow-up",
-              label: "Schedule Follow-up",
-              icon: <CalendarPlus className="size-4" />,
-              separatorBefore: true,
-              onClick: () => onScheduleFollowUp(lead),
-            },
-            {
-              id: "meeting",
-              label: "Schedule Meeting",
-              icon: <CalendarCheck2 className="size-4" />,
-              onClick: () => onScheduleMeeting(lead),
             },
           ]}
         />

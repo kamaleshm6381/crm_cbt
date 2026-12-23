@@ -17,6 +17,8 @@ export const DEFAULT_CALL_HISTORY_FILTERS: CallHistoryFilterState = {
   duration: "all",
   leadSource: "all",
   followUpRequired: "all",
+  priorities: [],
+  assignment: "all",
 };
 
 function areFiltersEqual(
@@ -31,8 +33,11 @@ function areFiltersEqual(
     a.duration === b.duration &&
     a.leadSource === b.leadSource &&
     a.followUpRequired === b.followUpRequired &&
+    a.assignment === b.assignment &&
     a.outcomes.length === b.outcomes.length &&
-    a.outcomes.every((item, idx) => item === b.outcomes[idx])
+    a.outcomes.every((item, idx) => item === b.outcomes[idx]) &&
+    a.priorities.length === b.priorities.length &&
+    a.priorities.every((item, idx) => item === b.priorities[idx])
   );
 }
 

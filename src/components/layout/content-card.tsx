@@ -34,13 +34,17 @@ export function ContentCard({
   return (
     <Card
       className={cn(
-        "border border-border bg-card shadow-card ring-0",
+        "rounded-2xl border border-border/80 bg-card shadow-card ring-0",
         className,
       )}
     >
       {hasHeader ? (
-        <CardHeader className="border-b border-border/80 pb-3">
-          {title ? <CardTitle>{title}</CardTitle> : null}
+        <CardHeader className="border-b border-border/60 pb-3.5">
+          {title ? (
+            <CardTitle className="font-heading text-base font-semibold tracking-tight text-foreground">
+              {title}
+            </CardTitle>
+          ) : null}
           {actions ? <CardAction>{actions}</CardAction> : null}
         </CardHeader>
       ) : null}

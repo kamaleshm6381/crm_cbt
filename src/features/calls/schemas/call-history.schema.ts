@@ -1,10 +1,12 @@
 import { z } from "zod";
 import {
+  LEAD_MANAGEMENT_PRIORITIES,
   LEAD_MANAGEMENT_SOURCES,
   LEAD_STATUSES,
 } from "@/features/leads/types/lead.types";
 import {
   CALL_ANALYTICS_PRESETS,
+  CALL_ASSIGNMENT_FILTER_OPTIONS,
   CALL_DURATION_FILTER_OPTIONS,
   CALL_FOLLOW_UP_FILTER_OPTIONS,
 } from "../types/call-history.types";
@@ -26,6 +28,8 @@ export const callHistoryFilterSchema = z
     duration: z.enum(CALL_DURATION_FILTER_OPTIONS),
     leadSource: z.union([z.literal("all"), z.enum(LEAD_MANAGEMENT_SOURCES)]),
     followUpRequired: z.enum(CALL_FOLLOW_UP_FILTER_OPTIONS),
+    priorities: z.array(z.enum(LEAD_MANAGEMENT_PRIORITIES)),
+    assignment: z.enum(CALL_ASSIGNMENT_FILTER_OPTIONS),
   })
   .refine(
     (data) => {

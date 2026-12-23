@@ -40,13 +40,13 @@ import type {
 } from "../types/call-history.types";
 
 const OUTCOME_CHART_COLORS: Record<LeadStatus, string> = {
-  NEW: "#3B82F6",
-  NOT_INTERESTED: "#64748B",
-  IN_FUTURE: "#0EA5E9",
-  FOLLOW_UP: "#F59E0B",
-  MEETING_SCHEDULED: "#2563EB",
-  CONVERTED: "#16A34A",
-  WRONG_NUMBER: "#DC2626",
+  NEW: "#4BA3FF",
+  NOT_INTERESTED: "#808191",
+  IN_FUTURE: "#A78BFA",
+  FOLLOW_UP: "#FF9F7F",
+  MEETING_SCHEDULED: "#6C5DD3",
+  CONVERTED: "#10B981",
+  WRONG_NUMBER: "#EF4444",
 };
 
 export const CALL_OUTCOME_ORDER: readonly LeadStatus[] = [
@@ -249,6 +249,21 @@ export function filterEnrichedCalls(
       filters.leadSource !== "all" &&
       row.lead?.source !== filters.leadSource
     ) {
+      return false;
+    }
+
+    if (
+      filters.priorities.length > 0 &&
+      (!row.lead || !filters.priorities.includes(row.lead.priority))
+    ) {
+      return false;
+    }
+
+    if (filters.assignment === "assigned" && !row.lead?.assignedEmployeeId) {
+      return false;
+    }
+
+    if (filters.assignment === "unassigned" && Boolean(row.lead?.assignedEmployeeId)) {
       return false;
     }
 

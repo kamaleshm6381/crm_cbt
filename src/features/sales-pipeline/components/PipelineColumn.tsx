@@ -35,8 +35,10 @@ export interface PipelineColumnProps {
   ) => void;
   readonly onCardDragEnd: () => void;
   readonly onViewDetails: (opportunity: PipelineEnrichedOpportunity) => void;
-  readonly onChangeStage: (opportunity: PipelineEnrichedOpportunity) => void;
   readonly onEditDealValue: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onLogCall: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onChangeStatus: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onAssignEmployee: (opportunity: PipelineEnrichedOpportunity) => void;
 }
 
 export function PipelineColumn({
@@ -51,8 +53,10 @@ export function PipelineColumn({
   onCardDragStart,
   onCardDragEnd,
   onViewDetails,
-  onChangeStage,
   onEditDealValue,
+  onLogCall,
+  onChangeStatus,
+  onAssignEmployee,
 }: PipelineColumnProps) {
   const cfg = PIPELINE_STAGE_CONFIG[stage];
   const columnDealValue = opportunities.reduce(
@@ -121,8 +125,10 @@ export function PipelineColumn({
               onDragStart={onCardDragStart}
               onDragEnd={onCardDragEnd}
               onViewDetails={onViewDetails}
-              onChangeStage={onChangeStage}
               onEditDealValue={onEditDealValue}
+              onLogCall={onLogCall}
+              onChangeStatus={onChangeStatus}
+              onAssignEmployee={onAssignEmployee}
             />
           ))
         )}

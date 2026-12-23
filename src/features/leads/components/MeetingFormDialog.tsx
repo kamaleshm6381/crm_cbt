@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
-  FormDatePicker,
   FormInput,
   FormSelect,
   FormTextarea,
@@ -28,6 +27,7 @@ import type {
   LeadRecord,
 } from "../types/lead.types";
 import { getLocalDateInputValue } from "../utils/lead-helpers";
+import { MeetingScheduleFields } from "./MeetingScheduleFields";
 
 export interface MeetingFormDialogProps {
   readonly open: boolean;
@@ -76,6 +76,7 @@ function MeetingContent({
         "",
       meetingDate: meeting?.meetingDate ?? todayDate,
       meetingTime: meeting?.meetingTime ?? "15:00",
+      meetingMode: meeting?.meetingMode ?? "IN_PERSON",
       location: meeting?.location ?? "",
       notes: meeting?.notes ?? "",
     },
@@ -108,28 +109,11 @@ function MeetingContent({
         required
       />
 
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <FormDatePicker
-          control={form.control}
-          name="meetingDate"
-          label="Meeting Date"
-          min={todayDate}
-          required
-        />
-        <FormInput
-          control={form.control}
-          name="meetingTime"
-          label="Meeting Time"
-          type="time"
-          required
-        />
-      </div>
-
-      <FormInput
+      <MeetingScheduleFields
         control={form.control}
-        name="location"
-        label="Location / Meeting Link"
-        placeholder="e.g. Client Office, Google Meet, or Zoom"
+        setValue={form.setValue}
+        todayDate={todayDate}
+        locationFieldName="location"
       />
 
       <FormTextarea

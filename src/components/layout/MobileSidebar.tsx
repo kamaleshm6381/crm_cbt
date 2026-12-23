@@ -32,7 +32,8 @@ export function MobileSidebar({
       <SheetContent
         side="left"
         showCloseButton
-        className="w-72 max-w-[85vw] gap-0 border-r border-border bg-background p-0 md:hidden"
+        data-mobile-sidebar="true"
+        className="no-scrollbar w-72 max-w-[85vw] gap-0 border-r border-white/10 bg-sidebar p-0 text-sidebar-foreground md:hidden"
       >
         <SheetTitle className="sr-only">{adminBrand.name} Navigation</SheetTitle>
         <SheetDescription className="sr-only">

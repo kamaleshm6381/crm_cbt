@@ -28,6 +28,7 @@ export default function AdminCallManagementPage() {
         title="Call Management"
         eyebrow="Sales & Lead Management"
         breadcrumbLabel="Call Management"
+        onlyNewLeads
       />
     </Suspense>
   );

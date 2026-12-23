@@ -2,7 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, CalendarCheck2, CalendarClock } from "lucide-react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
+import { StatusBadge } from "@/components/common/status-badge";
 import {
   FormDatePicker,
   FormInput,
@@ -33,7 +34,9 @@ import {
   getLocalDateInputValue,
   LEAD_ACTION_STATUS_OPTIONS,
 } from "../utils/lead-helpers";
+import { FuturePeriodFields } from "./FuturePeriodFields";
 import { LeadStatusBadge } from "./LeadStatusBadge";
+import { MeetingScheduleFields } from "./MeetingScheduleFields";
 
 export interface ChangeStatusDialogProps {
   readonly open: boolean;
@@ -44,82 +47,45 @@ export interface ChangeStatusDialogProps {
   readonly onSubmit: (values: ChangeStatusFormValues) => void;
 }
 
-function ChangeStatusFormContent({
+export function ChangeStatusFormFields({
+  form,
   lead,
-  existingFollowUp,
-  existingMeeting,
-  onClose,
-  onSubmit,
+  existingFollowUp = null,
+  existingMeeting = null,
+  todayDate,
+  intermediateStepLabel,
+  selectLabel = "Select Status",
+  notesLabel = "Status Note (Optional)",
+  notesPlaceholder = "Add reason or context for this status update...",
 }: {
+  readonly form: UseFormReturn<ChangeStatusFormValues>;
   readonly lead: LeadRecord;
-  readonly existingFollowUp: LeadFollowUpRecord | null;
-  readonly existingMeeting: LeadMeetingRecord | null;
-  readonly onClose: () => void;
-  readonly onSubmit: (values: ChangeStatusFormValues) => void;
+  readonly existingFollowUp?: LeadFollowUpRecord | null;
+  readonly existingMeeting?: LeadMeetingRecord | null;
+  readonly todayDate: string;
+  readonly intermediateStepLabel?: string;
+  readonly selectLabel?: string;
+  readonly notesLabel?: string;
+  readonly notesPlaceholder?: string;
 }) {
-  const todayDate = getLocalDateInputValue();
-
-  const fallbackFollowUpDate = lead.nextFollowUpAt
-    ? lead.nextFollowUpAt.slice(0, 10)
-    : "";
-  const fallbackFollowUpTime = lead.nextFollowUpAt
-    ? lead.nextFollowUpAt.slice(11, 16)
-    : "10:30";
-
-  const fallbackMeetingDate = lead.nextMeetingAt
-    ? lead.nextMeetingAt.slice(0, 10)
-    : "";
-  const fallbackMeetingTime = lead.nextMeetingAt
-    ? lead.nextMeetingAt.slice(11, 16)
-    : "11:00";
-
-  const form = useForm<ChangeStatusFormValues>({
-    resolver: zodResolver(changeStatusFormSchema),
-    defaultValues: {
-      leadId: lead.id,
-      status: getInitialActionStatus(lead.status),
-      followUpDate: existingFollowUp?.followUpDate ?? fallbackFollowUpDate,
-      followUpTime: existingFollowUp?.followUpTime ?? fallbackFollowUpTime,
-      meetingDate: existingMeeting?.meetingDate ?? fallbackMeetingDate,
-      meetingTime: existingMeeting?.meetingTime ?? fallbackMeetingTime,
-      meetingLocation: existingMeeting?.location ?? "",
-      notes: "",
-    },
-  });
-
   const watchedStatus = useWatch({ control: form.control, name: "status" });
 
-  const handleSubmit = (values: ChangeStatusFormValues) => {
-    onSubmit(values);
-    form.reset();
-    onClose();
-  };
-
   return (
-    <form
-      onSubmit={form.handleSubmit(handleSubmit)}
-      className="space-y-4"
-      noValidate
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs">
-        <div>
-          <span className="font-mono font-semibold text-foreground">
-            {lead.id}
-          </span>
-          <span className="mx-1.5 text-muted-foreground">·</span>
-          <span className="font-medium text-foreground">
-            {lead.businessName}
-          </span>
-        </div>
-        <span className="text-muted-foreground tabular-nums">{lead.phone}</span>
-      </div>
-
+    <>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-accent/40 px-3 py-2 text-xs">
         <span className="font-medium text-muted-foreground">
-          Status Transition
+          {intermediateStepLabel ? "Flow" : "Status Transition"}
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <LeadStatusBadge status={lead.status} />
+          {intermediateStepLabel ? (
+            <>
+              <ArrowRight className="size-3.5 text-muted-foreground" />
+              <StatusBadge tone="danger" size="sm" dot>
+                {intermediateStepLabel}
+              </StatusBadge>
+            </>
+          ) : null}
           <ArrowRight className="size-3.5 text-muted-foreground" />
           <LeadStatusBadge status={watchedStatus} />
         </div>
@@ -128,7 +94,7 @@ function ChangeStatusFormContent({
       <FormSelect
         control={form.control}
         name="status"
-        label="Select Status"
+        label={selectLabel}
         options={LEAD_ACTION_STATUS_OPTIONS}
         required
       />
@@ -180,39 +146,115 @@ function ChangeStatusFormContent({
               </Badge>
             ) : null}
           </div>
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            <FormDatePicker
-              control={form.control}
-              name="meetingDate"
-              label="Meeting Date"
-              min={todayDate}
-              required
-            />
-            <FormInput
-              control={form.control}
-              name="meetingTime"
-              label="Meeting Time"
-              type="time"
-              required
-            />
-          </div>
-          <FormInput
+          <MeetingScheduleFields
             control={form.control}
-            name="meetingLocation"
-            label="Meeting Location / Link"
-            placeholder="e.g. Client office, Google Meet, or Zoom"
+            setValue={form.setValue}
+            todayDate={todayDate}
+            locationFieldName="meetingLocation"
           />
         </div>
+      ) : null}
+
+      {watchedStatus === "IN_FUTURE" ? (
+        <FuturePeriodFields
+          control={form.control}
+          setValue={form.setValue}
+          todayDate={todayDate}
+        />
       ) : null}
 
       <FormTextarea
         control={form.control}
         name="notes"
-        label="Status Note (Optional)"
-        placeholder="Add reason or context for this status update..."
+        label={notesLabel}
+        placeholder={notesPlaceholder}
         rows={2}
         maxLength={500}
         showCount
+      />
+    </>
+  );
+}
+
+function ChangeStatusFormContent({
+  lead,
+  existingFollowUp,
+  existingMeeting,
+  onClose,
+  onSubmit,
+}: {
+  readonly lead: LeadRecord;
+  readonly existingFollowUp: LeadFollowUpRecord | null;
+  readonly existingMeeting: LeadMeetingRecord | null;
+  readonly onClose: () => void;
+  readonly onSubmit: (values: ChangeStatusFormValues) => void;
+}) {
+  const todayDate = getLocalDateInputValue();
+
+  const fallbackFollowUpDate = lead.nextFollowUpAt
+    ? lead.nextFollowUpAt.slice(0, 10)
+    : "";
+  const fallbackFollowUpTime = lead.nextFollowUpAt
+    ? lead.nextFollowUpAt.slice(11, 16)
+    : "10:30";
+
+  const fallbackMeetingDate = lead.nextMeetingAt
+    ? lead.nextMeetingAt.slice(0, 10)
+    : "";
+  const fallbackMeetingTime = lead.nextMeetingAt
+    ? lead.nextMeetingAt.slice(11, 16)
+    : "11:00";
+
+  const form = useForm<ChangeStatusFormValues>({
+    resolver: zodResolver(changeStatusFormSchema),
+    defaultValues: {
+      leadId: lead.id,
+      status: getInitialActionStatus(lead.status),
+      followUpDate: existingFollowUp?.followUpDate ?? fallbackFollowUpDate,
+      followUpTime: existingFollowUp?.followUpTime ?? fallbackFollowUpTime,
+      meetingDate: existingMeeting?.meetingDate ?? fallbackMeetingDate,
+      meetingTime: existingMeeting?.meetingTime ?? fallbackMeetingTime,
+      meetingMode: existingMeeting?.meetingMode ?? "IN_PERSON",
+      meetingLocation: existingMeeting?.location ?? "",
+      futureContactDate: lead.futureContactDate ?? "",
+      futurePeriodLabel: lead.futurePeriodLabel ?? "",
+      notes: "",
+    },
+  });
+
+  const watchedStatus = useWatch({ control: form.control, name: "status" });
+
+  const handleSubmit = (values: ChangeStatusFormValues) => {
+    onSubmit(values);
+    form.reset();
+    onClose();
+  };
+
+  return (
+    <form
+      onSubmit={form.handleSubmit(handleSubmit)}
+      className="space-y-4"
+      noValidate
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs">
+        <div>
+          <span className="font-mono font-semibold text-foreground">
+            {lead.id}
+          </span>
+          <span className="mx-1.5 text-muted-foreground">·</span>
+          <span className="font-medium text-foreground">
+            {lead.businessName}
+          </span>
+        </div>
+        <span className="text-muted-foreground tabular-nums">{lead.phone}</span>
+      </div>
+
+      <ChangeStatusFormFields
+        form={form}
+        lead={lead}
+        existingFollowUp={existingFollowUp}
+        existingMeeting={existingMeeting}
+        todayDate={todayDate}
       />
 
       <DialogFooter>

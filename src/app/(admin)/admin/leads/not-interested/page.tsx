@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 function NotInterestedPageFallback() {
   return (
     <div className="space-y-6">
-      <LoadingState variant="card" count={5} className="xl:grid-cols-5" />
+      <LoadingState variant="card" count={4} />
       <LoadingState
         variant="table"
         count={8}
@@ -25,9 +25,8 @@ export default function AdminNotInterestedPage() {
   return (
     <Suspense fallback={<NotInterestedPageFallback />}>
       <LeadsManagementView
-        initialStatuses={["NOT_INTERESTED", "IN_FUTURE"]}
+        initialStatuses={["NOT_INTERESTED"]}
         viewTitle="Not Interested"
-        viewDescription="Review disqualified, not interested, and future-prospect (In Future) leads to analyze drop-off reasons and plan re-engagement."
         breadcrumbLabel="Not Interested"
       />
     </Suspense>

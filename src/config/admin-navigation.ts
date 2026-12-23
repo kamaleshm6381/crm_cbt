@@ -5,8 +5,10 @@ export type AdminNavIconKey =
   | "phone-call"
   | "calendar-clock"
   | "calendar"
+  | "check-circle-2"
   | "user-x"
   | "phone-off"
+  | "rotate-ccw"
   | "building-2"
   | "receipt"
   | "bell-ring"
@@ -81,13 +83,6 @@ export const adminNavSections: readonly AdminNavSection[] = [
             exact: true,
           },
           {
-            id: "new-leads",
-            label: "New Lead",
-            href: "/admin/leads/new",
-            icon: "user-plus",
-            exact: true,
-          },
-          {
             id: "call-management",
             label: "Call Management",
             href: "/admin/call-management",
@@ -106,6 +101,18 @@ export const adminNavSections: readonly AdminNavSection[] = [
             icon: "calendar",
           },
           {
+            id: "converted-leads",
+            label: "Converted",
+            href: "/admin/leads/converted",
+            icon: "check-circle-2",
+          },
+          {
+            id: "future-leads",
+            label: "Future Leads",
+            href: "/admin/leads/future",
+            icon: "calendar-clock",
+          },
+          {
             id: "not-interested",
             label: "Not Interested",
             href: "/admin/leads/not-interested",
@@ -116,6 +123,12 @@ export const adminNavSections: readonly AdminNavSection[] = [
             label: "Invalid Leads",
             href: "/admin/leads/invalid",
             icon: "phone-off",
+          },
+          {
+            id: "deleted-leads",
+            label: "Deleted History",
+            href: "/admin/leads/deleted",
+            icon: "rotate-ccw",
           },
         ],
       },
@@ -145,42 +158,6 @@ export const adminNavSections: readonly AdminNavSection[] = [
             icon: "bell-ring",
           },
         ],
-      },
-      {
-        id: "location-explorer",
-        label: "Location Explorer",
-        href: "/admin/location-explorer",
-        icon: "map-pin",
-      },
-      {
-        id: "employees",
-        label: "Employee Management",
-        href: "/admin/employees",
-        icon: "user-cog",
-      },
-      {
-        id: "sales-pipeline",
-        label: "Sales Pipeline",
-        href: "/admin/sales-pipeline",
-        icon: "kanban",
-      },
-      {
-        id: "quotations",
-        label: "Deals & Quotations",
-        href: "/admin/quotations",
-        icon: "file-text",
-      },
-      {
-        id: "projects",
-        label: "Projects & Tasks",
-        href: "/admin/projects",
-        icon: "folder-kanban",
-      },
-      {
-        id: "reports",
-        label: "Reports & Analytics",
-        href: "/admin/reports",
-        icon: "bar-chart-3",
       },
     ],
   },

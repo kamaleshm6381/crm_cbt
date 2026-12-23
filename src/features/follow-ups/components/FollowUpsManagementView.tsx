@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { CallActivityDialog } from "@/features/leads/components/CallActivityDialog";
 import { ChangeStatusDialog } from "@/features/leads/components/ChangeStatusDialog";
+import { LeadAssignmentDialog } from "@/features/leads/components/LeadAssignmentDialog";
 import type { LeadRecord } from "@/features/leads/types/lead.types";
 import { cn } from "@/lib/utils";
 import { useFollowUpCalendar } from "../hooks/useFollowUpCalendar";
@@ -31,7 +32,6 @@ import {
 } from "./FollowUpFormDialog";
 import {
   FollowUpOverview,
-  type FollowUpOverviewFilterKey,
 } from "./FollowUpOverview";
 import { FollowUpTable } from "./FollowUpTable";
 import { TodaysFollowUps } from "./TodaysFollowUps";
@@ -68,53 +68,23 @@ export function FollowUpsManagementView({
     cancelFollowUp,
     logCallActivity,
     changeLeadStatus,
+    assignLeads,
   } = useFollowUps();
-
-  const [activeKpi, setActiveKpi] = useState<FollowUpOverviewFilterKey>("all");
-
-  const kpiSourceRows = useMemo(() => {
-    switch (activeKpi) {
-      case "today":
-        return enrichedFollowUps.filter(
-          (row) => row.followUp.followUpDate === clock.dateStr,
-        );
-      case "upcoming":
-        return enrichedFollowUps.filter(
-          (row) => row.followUp.followUpDate > clock.dateStr,
-        );
-      case "overdue":
-        return enrichedFollowUps.filter(
-          (row) => row.computedStatus === "OVERDUE",
-        );
-      case "pending":
-        return enrichedFollowUps.filter(
-          (row) => row.computedStatus === "PENDING",
-        );
-      case "all":
-      default:
-        return enrichedFollowUps;
-    }
-  }, [activeKpi, clock.dateStr, enrichedFollowUps]);
 
   const {
     filters,
     filteredRows,
     dateError,
-    hasActiveFilters: hasFilterControls,
+    hasActiveFilters,
     setSearch,
     setEmployeeId,
     setDateFrom,
     setDateTo,
     setPriorities,
     setStatuses,
-    resetFilters: resetFilterControls,
-  } = useFollowUpFilters(kpiSourceRows);
-
-  const hasActiveFilters = hasFilterControls || activeKpi !== "all";
-  const resetFilters = () => {
-    setActiveKpi("all");
-    resetFilterControls();
-  };
+    setDueBuckets,
+    resetFilters,
+  } = useFollowUpFilters(enrichedFollowUps, clock.dateStr);
 
   const calendar = useFollowUpCalendar(filteredRows, clock.dateStr);
 
@@ -145,6 +115,12 @@ export function FollowUpsManagementView({
     null,
   );
   const [callDialogLead, setCallDialogLead] = useState<LeadRecord | null>(null);
+  const [assignmentTargets, setAssignmentTargets] = useState<
+    readonly LeadRecord[]
+  >([]);
+
+  const resolveLeadForRow = (row: FollowUpEnrichedRow): LeadRecord | null =>
+    row.lead ?? leads.find((item) => item.id === row.followUp.leadId) ?? null;
 
   const selectedDetailRow = useMemo(
     () =>
@@ -219,7 +195,7 @@ export function FollowUpsManagementView({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setActiveKpi("overdue");
+                  setStatuses(["OVERDUE"]);
                   setActiveTab("all");
                 }}
                 className="h-9 gap-1.5 border-danger/35 bg-danger/5 text-danger hover:bg-danger/10"
@@ -242,17 +218,7 @@ export function FollowUpsManagementView({
         }
       />
 
-      <FollowUpOverview
-        stats={overviewStats}
-        isLoading={isLoading}
-        activeKpi={activeKpi}
-        onKpiClick={(key) => {
-          setActiveKpi((prev) => (prev === key && key !== "all" ? "all" : key));
-          if (activeTab === "calendar" || activeTab === "today") {
-            setActiveTab("all");
-          }
-        }}
-      />
+      <FollowUpOverview stats={overviewStats} isLoading={isLoading} />
 
       <div
         role="tablist"
@@ -298,10 +264,11 @@ export function FollowUpsManagementView({
       {activeTab === "all" ? (
         <div className="space-y-4">
           <FollowUpFilters
-            allRows={kpiSourceRows}
+            allRows={enrichedFollowUps}
             filteredCount={filteredRows.length}
             employees={employeeRecords}
             filters={filters}
+            todayDateStr={clock.dateStr}
             dateError={dateError}
             hasActiveFilters={hasActiveFilters}
             onSearchChange={setSearch}
@@ -310,6 +277,7 @@ export function FollowUpsManagementView({
             onDateToChange={setDateTo}
             onPrioritiesChange={setPriorities}
             onStatusesChange={setStatuses}
+            onDueBucketsChange={setDueBuckets}
             onResetFilters={resetFilters}
           />
 
@@ -319,26 +287,22 @@ export function FollowUpsManagementView({
             hasActiveFilters={hasActiveFilters}
             onViewDetails={(row) => setSelectedDetailId(row.followUp.id)}
             onEditFollowUp={openEditDialog}
-            onRescheduleFollowUp={openRescheduleDialog}
-            onCompleteFollowUp={completeFollowUp}
-            onCancelFollowUp={cancelFollowUp}
-            onUpdatePriority={updateFollowUpPriority}
             onLogCall={(row) => {
-              const targetLead =
-                row.lead ??
-                leads.find((item) => item.id === row.followUp.leadId) ??
-                null;
+              const targetLead = resolveLeadForRow(row);
               if (targetLead) {
                 setCallDialogLead(targetLead);
               }
             }}
             onChangeStatus={(row) => {
-              const targetLead =
-                row.lead ??
-                leads.find((item) => item.id === row.followUp.leadId) ??
-                null;
+              const targetLead = resolveLeadForRow(row);
               if (targetLead) {
                 setStatusDialogLead(targetLead);
+              }
+            }}
+            onAssignEmployee={(row) => {
+              const targetLead = resolveLeadForRow(row);
+              if (targetLead) {
+                setAssignmentTargets([targetLead]);
               }
             }}
             onResetFilters={resetFilters}
@@ -388,26 +352,22 @@ export function FollowUpsManagementView({
             hasActiveFilters={hasActiveFilters}
             onViewDetails={(row) => setSelectedDetailId(row.followUp.id)}
             onEditFollowUp={openEditDialog}
-            onRescheduleFollowUp={openRescheduleDialog}
-            onCompleteFollowUp={completeFollowUp}
-            onCancelFollowUp={cancelFollowUp}
-            onUpdatePriority={updateFollowUpPriority}
             onLogCall={(row) => {
-              const targetLead =
-                row.lead ??
-                leads.find((item) => item.id === row.followUp.leadId) ??
-                null;
+              const targetLead = resolveLeadForRow(row);
               if (targetLead) {
                 setCallDialogLead(targetLead);
               }
             }}
             onChangeStatus={(row) => {
-              const targetLead =
-                row.lead ??
-                leads.find((item) => item.id === row.followUp.leadId) ??
-                null;
+              const targetLead = resolveLeadForRow(row);
               if (targetLead) {
                 setStatusDialogLead(targetLead);
+              }
+            }}
+            onAssignEmployee={(row) => {
+              const targetLead = resolveLeadForRow(row);
+              if (targetLead) {
+                setAssignmentTargets([targetLead]);
               }
             }}
             onResetFilters={resetFilters}
@@ -449,8 +409,21 @@ export function FollowUpsManagementView({
         onCancel={cancelFollowUp}
         onUpdatePriority={updateFollowUpPriority}
         onLogCall={(row) => {
-          if (row.lead) {
-            setCallDialogLead(row.lead);
+          const targetLead = resolveLeadForRow(row);
+          if (targetLead) {
+            setCallDialogLead(targetLead);
+          }
+        }}
+        onChangeStatus={(row) => {
+          const targetLead = resolveLeadForRow(row);
+          if (targetLead) {
+            setStatusDialogLead(targetLead);
+          }
+        }}
+        onAssignEmployee={(row) => {
+          const targetLead = resolveLeadForRow(row);
+          if (targetLead) {
+            setAssignmentTargets([targetLead]);
           }
         }}
       />
@@ -483,6 +456,20 @@ export function FollowUpsManagementView({
           if (values.status !== "FOLLOW_UP") {
             setSelectedDetailId(null);
           }
+        }}
+      />
+
+      <LeadAssignmentDialog
+        open={assignmentTargets.length > 0}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAssignmentTargets([]);
+          }
+        }}
+        targetLeads={assignmentTargets}
+        employees={leadEmployees}
+        onAssign={(leadIds, employeeId, note) => {
+          assignLeads(leadIds, employeeId, note);
         }}
       />
     </div>

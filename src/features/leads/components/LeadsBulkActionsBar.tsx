@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, UserCheck, X } from "lucide-react";
+import { Download, Trash2, UserCheck, X } from "lucide-react";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 
@@ -8,6 +8,7 @@ export interface LeadsBulkActionsBarProps {
   readonly selectedCount: number;
   readonly onBulkAssign: () => void;
   readonly onExportSelected: () => void;
+  readonly onBulkDelete?: () => void;
   readonly onClearSelection: () => void;
 }
 
@@ -15,6 +16,7 @@ export function LeadsBulkActionsBar({
   selectedCount,
   onBulkAssign,
   onExportSelected,
+  onBulkDelete,
   onClearSelection,
 }: LeadsBulkActionsBarProps) {
   if (selectedCount === 0) {
@@ -29,20 +31,16 @@ export function LeadsBulkActionsBar({
     >
       <div className="flex items-center gap-2">
         <StatusBadge tone="info" size="md">
-          {selectedCount} {selectedCount === 1 ? "lead" : "leads"} selected
+          {selectedCount} {selectedCount === 1 ? "lead" : "leads"} checked
         </StatusBadge>
-        <span className="text-xs text-muted-foreground">
-          Apply an action to selected rows (statuses update via call logs)
-        </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          variant="outline"
           size="sm"
           onClick={onBulkAssign}
-          className="h-8 gap-1.5 bg-surface"
+          className="h-8 gap-1.5"
         >
           <UserCheck className="size-3.5" aria-hidden="true" />
           <span>Assign Employee</span>
@@ -57,6 +55,18 @@ export function LeadsBulkActionsBar({
           <Download className="size-3.5" aria-hidden="true" />
           <span>Export Selected</span>
         </Button>
+        {onBulkDelete ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onBulkDelete}
+            className="h-8 gap-1.5 border-danger/35 bg-surface text-danger hover:bg-danger/10"
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+            <span>Delete Selected</span>
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="ghost"

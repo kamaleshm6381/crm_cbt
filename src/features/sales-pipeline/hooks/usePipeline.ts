@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { initialEmployeeRecords } from "@/data/employees";
-import { triggerConvertedClientBillingSetup } from "@/features/clients/stores/client-conversion-store";
 import type { EmployeeRecord } from "@/features/employees/types/employee.types";
 import {
   getCurrentLocalDateTimeClock,
@@ -213,13 +212,10 @@ export function usePipeline() {
       if (input.toStage === "CONVERTED") {
         notifyCrm({
           title: "Deal Converted",
-          message: `${target.companyName} (${target.opportunityId}) closed won at ${formatInrCurrency(target.dealValueInr)}.`,
+          message: `${target.companyName} (${target.opportunityId}) moved to Converted (${formatInrCurrency(target.dealValueInr)}).`,
           tone: "success",
           category: "sales_pipeline",
-        });
-        triggerConvertedClientBillingSetup({
-          ...target.lead,
-          status: "CONVERTED",
+          actionHref: "/admin/leads/converted",
         });
       } else if (input.toStage === "LOST") {
         notifyCrm({
@@ -370,6 +366,10 @@ export function usePipeline() {
 
   return {
     opportunities,
+    leads: leadsMgmt.leads,
+    leadEmployees: leadsMgmt.employees,
+    followUps: leadsMgmt.followUps,
+    meetings: leadsMgmt.meetings,
     employees: employeeRecords,
     overviewStats,
     valueSummary,
@@ -378,6 +378,9 @@ export function usePipeline() {
     moveOpportunityStage,
     updateOpportunityDetails,
     updateOpportunityPriority,
+    logCallActivity: leadsMgmt.logCallActivity,
+    changeLeadStatus: leadsMgmt.changeLeadStatus,
+    assignLeads: leadsMgmt.assignLeads,
   };
 }
 

@@ -21,12 +21,21 @@ import {
 import type { EmployeeRecord } from "@/features/employees/types/employee.types";
 import {
   FOLLOW_UP_COMPUTED_STATUSES,
+  FOLLOW_UP_DUE_BUCKETS,
   FOLLOW_UP_PRIORITIES,
   type FollowUpComputedStatus,
+  type FollowUpDueBucket,
   type FollowUpEnrichedRow,
   type FollowUpFilterState,
   type FollowUpPriority,
 } from "../types/follow-up.types";
+
+const DUE_BUCKET_LABELS: Record<FollowUpDueBucket, string> = {
+  due_today: "Due Today",
+  overdue: "Overdue (Past Due)",
+  upcoming: "Upcoming",
+  pending: "Pending",
+};
 
 const STATUS_LABELS: Record<FollowUpComputedStatus, string> = {
   PENDING: "Pending",
@@ -46,6 +55,7 @@ export interface FollowUpFiltersProps {
   readonly filteredCount: number;
   readonly employees: readonly EmployeeRecord[];
   readonly filters: FollowUpFilterState;
+  readonly todayDateStr: string;
   readonly dateError: string | null;
   readonly hasActiveFilters: boolean;
   readonly onSearchChange: (value: string) => void;
@@ -56,6 +66,7 @@ export interface FollowUpFiltersProps {
   readonly onStatusesChange: (
     values: readonly FollowUpComputedStatus[],
   ) => void;
+  readonly onDueBucketsChange: (values: readonly FollowUpDueBucket[]) => void;
   readonly onResetFilters: () => void;
 }
 
@@ -64,6 +75,7 @@ export function FollowUpFilters({
   filteredCount,
   employees,
   filters,
+  todayDateStr,
   dateError,
   hasActiveFilters,
   onSearchChange,
@@ -72,6 +84,7 @@ export function FollowUpFilters({
   onDateToChange,
   onPrioritiesChange,
   onStatusesChange,
+  onDueBucketsChange,
   onResetFilters,
 }: FollowUpFiltersProps) {
   const employeeItems = useMemo(
@@ -108,6 +121,27 @@ export function FollowUpFilters({
         count: allRows.filter((row) => row.computedStatus === status).length,
       })),
     [allRows],
+  );
+
+  const dueBucketOptions = useMemo<readonly FilterOption<FollowUpDueBucket>[]>(
+    () =>
+      FOLLOW_UP_DUE_BUCKETS.map((bucket) => ({
+        value: bucket,
+        label: DUE_BUCKET_LABELS[bucket],
+        count: allRows.filter((row) => {
+          switch (bucket) {
+            case "due_today":
+              return row.followUp.followUpDate === todayDateStr;
+            case "overdue":
+              return row.computedStatus === "OVERDUE";
+            case "upcoming":
+              return row.followUp.followUpDate > todayDateStr;
+            case "pending":
+              return row.computedStatus === "PENDING";
+          }
+        }).length,
+      })),
+    [allRows, todayDateStr],
   );
 
   return (
@@ -174,7 +208,7 @@ export function FollowUpFilters({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">
               Assigned Employee
@@ -197,6 +231,19 @@ export function FollowUpFilters({
                 ))}
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-muted-foreground">
+              Due Timing
+            </label>
+            <FilterDropdown
+              label="All Due Dates"
+              options={dueBucketOptions}
+              selectedValues={filters.dueBuckets}
+              onChange={(values) => onDueBucketsChange(values)}
+              className="h-9 w-full justify-between"
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -303,6 +350,27 @@ export function FollowUpFilters({
                   }
                   className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                   aria-label={`Remove ${priority} priority filter`}
+                >
+                  <X className="size-3" />
+                </button>
+              </Badge>
+            ))}
+            {filters.dueBuckets.map((bucket) => (
+              <Badge
+                key={bucket}
+                variant="outline"
+                className="gap-1 bg-surface pr-1.5"
+              >
+                <span>Due: {DUE_BUCKET_LABELS[bucket]}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDueBucketsChange(
+                      filters.dueBuckets.filter((b) => b !== bucket),
+                    )
+                  }
+                  className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label={`Remove ${bucket} due filter`}
                 >
                   <X className="size-3" />
                 </button>

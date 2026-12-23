@@ -5,10 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* Typography */
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* Typography — Geometric Display + Clean Humanist Body */
+  --font-sans: var(--font-body-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-heading-sans), var(--font-body-sans), ui-sans-serif, system-ui, sans-serif;
 
   /* Core Surfaces & Text */
   --color-background: var(--background);
@@ -91,121 +91,121 @@
   --page-gutter: 1.5rem;
   --section-gap: 1.5rem;
   --card-padding: 1.25rem;
-  --radius: 0.625rem;
+  --radius: 0.875rem;
 
-  /* Subtle SaaS Shadows */
-  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
-  --shadow-elevated: 0 4px 12px -2px rgb(15 23 42 / 0.07), 0 1px 3px 0 rgb(15 23 42 / 0.04);
-  --shadow-floating: 0 12px 28px -6px rgb(15 23 42 / 0.12), 0 4px 10px -4px rgb(15 23 42 / 0.05);
+  /* Soft Airy Indigo-Tinted SaaS Shadows */
+  --shadow-card: 0 6px 24px -6px rgb(17 20 45 / 0.05), 0 1px 3px 0 rgb(108 93 211 / 0.04);
+  --shadow-elevated: 0 14px 36px -8px rgb(17 20 45 / 0.09), 0 4px 12px -4px rgb(108 93 211 / 0.08);
+  --shadow-floating: 0 22px 50px -12px rgb(17 20 45 / 0.16), 0 6px 16px -4px rgb(108 93 211 / 0.1);
 
-  /* Code Blaza CRM Light Theme Palette */
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* Signature Iris Violet & Midnight Palette (#6C5DD3 / #11142D / #808191 / #F1EFFF / #FFFFFF) */
+  --background: #f6f5fb;
+  --foreground: #11142d;
   --surface: #ffffff;
-  --surface-subtle: #f1f5f9;
-  --text-secondary: #64748b;
+  --surface-subtle: #f1efff;
+  --text-secondary: #808191;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #11142d;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  --popover-foreground: #11142d;
 
-  --primary: #2563eb;
+  --primary: #6c5dd3;
   --primary-foreground: #ffffff;
-  --secondary: #f1f5f9;
-  --secondary-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #eff6ff;
-  --accent-foreground: #1d4ed8;
-
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --danger: #dc2626;
-  --danger-foreground: #ffffff;
-  --success: #16a34a;
-  --success-foreground: #ffffff;
-  --warning: #f59e0b;
-  --warning-foreground: #0f172a;
-  --info: #2563eb;
-  --info-foreground: #ffffff;
-
-  --border: #e2e8f0;
-  --input: #e2e8f0;
-  --ring: #2563eb;
-
-  /* Categorical CRM Chart Tokens */
-  --chart-1: #2563eb;
-  --chart-2: #16a34a;
-  --chart-3: #f59e0b;
-  --chart-4: #7c3aed;
-  --chart-5: #dc2626;
-
-  /* Dark Slate Sidebar (#111827) */
-  --sidebar: #111827;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #2563eb;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1f2937;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #1f2937;
-  --sidebar-ring: #2563eb;
-}
-
-.dark {
-  color-scheme: dark;
-
-  --background: #0b1120;
-  --foreground: #f8fafc;
-  --surface: #111827;
-  --surface-subtle: #1e293b;
-  --text-secondary: #94a3b8;
-  --card: #111827;
-  --card-foreground: #f8fafc;
-  --popover: #111827;
-  --popover-foreground: #f8fafc;
-
-  --primary: #3b82f6;
-  --primary-foreground: #ffffff;
-  --secondary: #1e293b;
-  --secondary-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #1e293b;
-  --accent-foreground: #f8fafc;
+  --secondary: #f1efff;
+  --secondary-foreground: #11142d;
+  --muted: #f1efff;
+  --muted-foreground: #808191;
+  --accent: #f1efff;
+  --accent-foreground: #6c5dd3;
 
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --danger: #ef4444;
   --danger-foreground: #ffffff;
-  --success: #22c55e;
-  --success-foreground: #052e16;
-  --warning: #fbbf24;
-  --warning-foreground: #0f172a;
-  --info: #3b82f6;
+  --success: #10b981;
+  --success-foreground: #ffffff;
+  --warning: #f59e0b;
+  --warning-foreground: #11142d;
+  --info: #4ba3ff;
   --info-foreground: #ffffff;
 
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #3b82f6;
+  --border: #eae8f4;
+  --input: #e2dff2;
+  --ring: #6c5dd3;
 
-  --chart-1: #3b82f6;
-  --chart-2: #22c55e;
-  --chart-3: #fbbf24;
-  --chart-4: #a78bfa;
-  --chart-5: #ef4444;
+  /* Categorical CRM Chart Tokens */
+  --chart-1: #6c5dd3;
+  --chart-2: #4ba3ff;
+  --chart-3: #ff9f7f;
+  --chart-4: #f4a8ff;
+  --chart-5: #10b981;
 
-  --sidebar: #090d16;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #3b82f6;
+  /* Deep Midnight Floating Sidebar (#11142D) */
+  --sidebar: #11142d;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #6c5dd3;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #3b82f6;
+  --sidebar-accent: #1d2147;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1e2348;
+  --sidebar-ring: #6c5dd3;
+}
 
-  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.25);
-  --shadow-elevated: 0 6px 16px -2px rgb(0 0 0 / 0.35), 0 2px 4px 0 rgb(0 0 0 / 0.2);
-  --shadow-floating: 0 16px 32px -6px rgb(0 0 0 / 0.45), 0 4px 12px -4px rgb(0 0 0 / 0.3);
+.dark {
+  color-scheme: dark;
+
+  --background: #0b0d1f;
+  --foreground: #f8f7fc;
+  --surface: #11142d;
+  --surface-subtle: #1b1f44;
+  --text-secondary: #9a9bb2;
+  --card: #11142d;
+  --card-foreground: #f8f7fc;
+  --popover: #11142d;
+  --popover-foreground: #f8f7fc;
+
+  --primary: #7d6ee8;
+  --primary-foreground: #ffffff;
+  --secondary: #1b1f44;
+  --secondary-foreground: #f8f7fc;
+  --muted: #1b1f44;
+  --muted-foreground: #9a9bb2;
+  --accent: #1e234c;
+  --accent-foreground: #c4bcff;
+
+  --destructive: #f87171;
+  --destructive-foreground: #ffffff;
+  --danger: #f87171;
+  --danger-foreground: #ffffff;
+  --success: #34d399;
+  --success-foreground: #052e16;
+  --warning: #fbbf24;
+  --warning-foreground: #11142d;
+  --info: #60a5fa;
+  --info-foreground: #ffffff;
+
+  --border: #20254a;
+  --input: #2a305e;
+  --ring: #7d6ee8;
+
+  --chart-1: #7d6ee8;
+  --chart-2: #60a5fa;
+  --chart-3: #ff9f7f;
+  --chart-4: #f4a8ff;
+  --chart-5: #34d399;
+
+  --sidebar: #090b1a;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #7d6ee8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1b1f44;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1b1f44;
+  --sidebar-ring: #7d6ee8;
+
+  --shadow-card: 0 6px 24px -6px rgb(0 0 0 / 0.35);
+  --shadow-elevated: 0 14px 36px -8px rgb(0 0 0 / 0.45), 0 4px 12px -4px rgb(108 93 211 / 0.14);
+  --shadow-floating: 0 22px 50px -12px rgb(0 0 0 / 0.55), 0 6px 16px -4px rgb(108 93 211 / 0.18);
 }
 
 @layer base {
@@ -215,13 +215,108 @@
 
   html {
     @apply font-sans scroll-smooth;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/15 selection:text-foreground;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  /* Hide scrollbars on the sidebar and every page container inside it */
+  .no-scrollbar,
+  aside,
+  aside *,
+  main,
+  main *,
+  [data-slot="table-container"] {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar,
+  aside::-webkit-scrollbar,
+  aside *::-webkit-scrollbar,
+  main::-webkit-scrollbar,
+  main *::-webkit-scrollbar,
+  [data-slot="table-container"]::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  /* Keep clean thin scrollbars strictly inside dialog & drawer areas */
+  [data-slot="dialog-content"],
+  [data-slot="dialog-content"] *,
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"]),
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"]) * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(108 93 211 / 0.35) transparent;
+  }
+
+  [data-slot="dialog-content"]::-webkit-scrollbar,
+  [data-slot="dialog-content"] *::-webkit-scrollbar,
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"])::-webkit-scrollbar,
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"]) *::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+    height: 6px;
+  }
+
+  [data-slot="dialog-content"]::-webkit-scrollbar-track,
+  [data-slot="dialog-content"] *::-webkit-scrollbar-track,
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"])::-webkit-scrollbar-track,
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"]) *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  [data-slot="dialog-content"]::-webkit-scrollbar-thumb,
+  [data-slot="dialog-content"] *::-webkit-scrollbar-thumb,
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"])::-webkit-scrollbar-thumb,
+  [data-slot="sheet-content"]:not([data-mobile-sidebar="true"]) *::-webkit-scrollbar-thumb {
+    background-color: rgb(108 93 211 / 0.32);
+    border-radius: 9999px;
   }
 
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
     @apply outline-none ring-2 ring-ring/50 ring-offset-1 ring-offset-background;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #crm-printable-invoice,
+  #crm-printable-invoice * {
+    visibility: visible !important;
+  }
+
+  #crm-printable-invoice {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 }

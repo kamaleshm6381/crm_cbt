@@ -7,7 +7,10 @@ import {
   IndianRupee,
   MoreHorizontal,
   Phone,
+  PhoneCall,
+  RefreshCw,
   User,
+  UserCheck,
 } from "lucide-react";
 import { ActionDropdown } from "@/components/common/action-dropdown";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +18,7 @@ import { LeadPriorityBadge } from "@/features/leads/components/LeadStatusBadge";
 import { formatDate } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { PipelineEnrichedOpportunity } from "../types/pipeline.types";
-import {
-  formatInrCurrency,
-  isTerminalStage,
-} from "../utils/pipeline.utils";
+import { formatInrCurrency } from "../utils/pipeline.utils";
 
 export interface PipelineLeadCardProps {
   readonly opportunity: PipelineEnrichedOpportunity;
@@ -29,8 +29,10 @@ export interface PipelineLeadCardProps {
   ) => void;
   readonly onDragEnd: () => void;
   readonly onViewDetails: (opportunity: PipelineEnrichedOpportunity) => void;
-  readonly onChangeStage: (opportunity: PipelineEnrichedOpportunity) => void;
   readonly onEditDealValue: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onLogCall: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onChangeStatus: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onAssignEmployee: (opportunity: PipelineEnrichedOpportunity) => void;
 }
 
 export function PipelineLeadCard({
@@ -39,10 +41,11 @@ export function PipelineLeadCard({
   onDragStart,
   onDragEnd,
   onViewDetails,
-  onChangeStage,
   onEditDealValue,
+  onLogCall,
+  onChangeStatus,
+  onAssignEmployee,
 }: PipelineLeadCardProps) {
-  const isTerminal = isTerminalStage(opportunity.salesStage);
   const isFollowUpOverdue = opportunity.nextFollowUpStatus === "OVERDUE";
 
   return (
@@ -95,21 +98,26 @@ export function PipelineLeadCard({
               <MoreHorizontal className="size-4" />
             </button>
           }
+          onView={() => onViewDetails(opportunity)}
+          onEdit={() => onEditDealValue(opportunity)}
           actions={[
             {
-              id: "view",
-              label: "View Opportunity Details",
-              onClick: () => onViewDetails(opportunity),
+              id: "log-call",
+              label: "Log Call",
+              icon: <PhoneCall className="size-4" />,
+              onClick: () => onLogCall(opportunity),
             },
             {
-              id: "stage",
-              label: isTerminal ? "Reopen Opportunity" : "Change Sales Stage",
-              onClick: () => onChangeStage(opportunity),
+              id: "change-status",
+              label: "Change Status",
+              icon: <RefreshCw className="size-4" />,
+              onClick: () => onChangeStatus(opportunity),
             },
             {
-              id: "value",
-              label: "Edit Deal Value & Forecast",
-              onClick: () => onEditDealValue(opportunity),
+              id: "assign",
+              label: "Assign Employee",
+              icon: <UserCheck className="size-4" />,
+              onClick: () => onAssignEmployee(opportunity),
             },
           ]}
         />

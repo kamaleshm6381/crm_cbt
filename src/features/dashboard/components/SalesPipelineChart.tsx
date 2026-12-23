@@ -70,7 +70,7 @@ export function SalesPipelineChart({
                 <YAxis
                   type="category"
                   dataKey="stage"
-                  width={102}
+                  width={120}
                   tickLine={false}
                   axisLine={false}
                   tick={{ fill: "var(--foreground)", fontSize: 12 }}

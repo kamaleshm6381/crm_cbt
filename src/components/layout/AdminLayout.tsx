@@ -26,7 +26,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-surface text-foreground">
+    <div className="min-h-screen w-full overflow-x-clip bg-background text-foreground">
       <AdminSidebar
         collapsed={sidebarCollapsed}
         user={adminProfilePlaceholder}
@@ -43,7 +43,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <div
         className={cn(
           "flex min-h-screen min-w-0 flex-1 flex-col transition-[padding-left] duration-200 ease-in-out",
-          sidebarCollapsed ? "md:pl-16" : "md:pl-64",
+          sidebarCollapsed ? "md:pl-[5.75rem]" : "md:pl-[17.5rem]",
         )}
       >
         <AdminTopbar
@@ -54,8 +54,10 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           onLogout={() => setLogoutDialogOpen(true)}
         />
 
-        <main className="flex-1 bg-surface">
-          <PageContainer maxWidth="2xl">{children}</PageContainer>
+        <main className="flex-1 bg-transparent">
+          <PageContainer maxWidth="2xl" className="pt-2.5 pb-6">
+            {children}
+          </PageContainer>
         </main>
       </div>
 

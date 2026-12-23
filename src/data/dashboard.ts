@@ -38,23 +38,23 @@ export const DEFAULT_DASHBOARD_FILTER: DashboardDateFilter = {
 };
 
 const SOURCE_COLORS: Record<DashboardLeadSourceName, string> = {
-  "Google Maps": "#2563EB",
-  Website: "#16A34A",
-  Instagram: "#7C3AED",
-  Referrals: "#F59E0B",
-  "Manual Collection": "#64748B",
+  "Google Maps": "#6C5DD3",
+  Website: "#4BA3FF",
+  Instagram: "#F4A8FF",
+  Referrals: "#FF9F7F",
+  "Manual Collection": "#808191",
 };
 
 const PIPELINE_META: Record<
   DashboardPipelineStageName,
   { readonly fill: string; readonly tone: StatusTone }
 > = {
-  New: { fill: "#2563EB", tone: "info" },
-  Contacted: { fill: "#0284C7", tone: "default" },
-  Interested: { fill: "#7C3AED", tone: "default" },
-  "Follow-up": { fill: "#F59E0B", tone: "warning" },
-  Converted: { fill: "#16A34A", tone: "success" },
-  "Not Interested": { fill: "#DC2626", tone: "danger" },
+  New: { fill: "#6C5DD3", tone: "info" },
+  Contacted: { fill: "#4BA3FF", tone: "default" },
+  Interested: { fill: "#A78BFA", tone: "default" },
+  "Follow-up": { fill: "#FF9F7F", tone: "warning" },
+  Converted: { fill: "#10B981", tone: "success" },
+  "Not Interested": { fill: "#808191", tone: "danger" },
 };
 
 const BASE_ACTIVITIES: readonly DashboardActivityItem[] = [

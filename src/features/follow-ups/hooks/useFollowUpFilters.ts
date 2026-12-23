@@ -4,11 +4,15 @@ import { useCallback, useMemo, useState } from "react";
 import { followUpFilterSchema } from "../schemas/follow-up.schema";
 import type {
   FollowUpComputedStatus,
+  FollowUpDueBucket,
   FollowUpEnrichedRow,
   FollowUpFilterState,
   FollowUpPriority,
 } from "../types/follow-up.types";
-import { filterEnrichedFollowUps } from "../utils/follow-up.utils";
+import {
+  filterEnrichedFollowUps,
+  SSR_DEFAULT_LOCAL_CLOCK,
+} from "../utils/follow-up.utils";
 
 export const DEFAULT_FOLLOW_UP_FILTERS: FollowUpFilterState = {
   search: "",
@@ -17,9 +21,13 @@ export const DEFAULT_FOLLOW_UP_FILTERS: FollowUpFilterState = {
   dateTo: "",
   priorities: [],
   statuses: [],
+  dueBuckets: [],
 };
 
-export function useFollowUpFilters(rows: readonly FollowUpEnrichedRow[]) {
+export function useFollowUpFilters(
+  rows: readonly FollowUpEnrichedRow[],
+  todayDateStr: string = SSR_DEFAULT_LOCAL_CLOCK.dateStr,
+) {
   const [filters, setFilters] = useState<FollowUpFilterState>(
     DEFAULT_FOLLOW_UP_FILTERS,
   );
@@ -70,6 +78,11 @@ export function useFollowUpFilters(rows: readonly FollowUpEnrichedRow[]) {
       updateFilter("statuses", statuses),
     [updateFilter],
   );
+  const setDueBuckets = useCallback(
+    (dueBuckets: readonly FollowUpDueBucket[]) =>
+      updateFilter("dueBuckets", dueBuckets),
+    [updateFilter],
+  );
 
   const resetFilters = useCallback(() => {
     setDateError(null);
@@ -77,8 +90,9 @@ export function useFollowUpFilters(rows: readonly FollowUpEnrichedRow[]) {
   }, []);
 
   const filteredRows = useMemo(
-    () => (dateError ? rows : filterEnrichedFollowUps(rows, filters)),
-    [dateError, filters, rows],
+    () =>
+      dateError ? rows : filterEnrichedFollowUps(rows, filters, todayDateStr),
+    [dateError, filters, rows, todayDateStr],
   );
 
   const hasActiveFilters =
@@ -87,7 +101,8 @@ export function useFollowUpFilters(rows: readonly FollowUpEnrichedRow[]) {
     filters.dateFrom !== "" ||
     filters.dateTo !== "" ||
     filters.priorities.length > 0 ||
-    filters.statuses.length > 0;
+    filters.statuses.length > 0 ||
+    filters.dueBuckets.length > 0;
 
   return {
     filters,
@@ -100,6 +115,7 @@ export function useFollowUpFilters(rows: readonly FollowUpEnrichedRow[]) {
     setDateTo,
     setPriorities,
     setStatuses,
+    setDueBuckets,
     resetFilters,
   };
 }

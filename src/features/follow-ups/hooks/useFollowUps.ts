@@ -188,6 +188,7 @@ export function useFollowUps() {
     cancelFollowUp: leadsMgmt.cancelFollowUp,
     logCallActivity: leadsMgmt.logCallActivity,
     changeLeadStatus: leadsMgmt.changeLeadStatus,
+    assignLeads: leadsMgmt.assignLeads,
   };
 }
 

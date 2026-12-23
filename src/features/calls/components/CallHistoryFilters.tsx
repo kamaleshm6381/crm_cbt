@@ -20,12 +20,25 @@ import {
 } from "@/components/ui/select";
 import type { EmployeeRecord } from "@/features/employees/types/employee.types";
 import {
+  LEAD_ACTION_STATUSES,
+  LEAD_MANAGEMENT_PRIORITIES,
   LEAD_MANAGEMENT_SOURCES,
-  LEAD_STATUSES,
+  type LeadManagementPriority,
   type LeadManagementSource,
   type LeadStatus,
 } from "@/features/leads/types/lead.types";
+
+const CALL_OUTCOME_FILTER_LABELS: Partial<Record<LeadStatus, string>> = {
+  NEW: "New Lead (Pending Call)",
+  FOLLOW_UP: "Follow-up",
+  MEETING_SCHEDULED: "Meeting Scheduled",
+  IN_FUTURE: "Future Lead",
+  NOT_INTERESTED: "Not Interested",
+  WRONG_NUMBER: "Invalid Leads",
+  CONVERTED: "Converted",
+};
 import type {
+  CallAssignmentFilter,
   CallDurationBucket,
   CallHistoryEnrichedRow,
   CallHistoryFilterState,
@@ -39,6 +52,7 @@ export interface CallHistoryFiltersProps {
   readonly validationError: string | null;
   readonly hasActiveFilters: boolean;
   readonly hasPendingChanges: boolean;
+  readonly onlyNewLeads?: boolean;
   readonly onSearchChange: (value: string) => void;
   readonly onDraftChange: <K extends keyof CallHistoryFilterState>(
     key: K,
@@ -47,6 +61,15 @@ export interface CallHistoryFiltersProps {
   readonly onApplyFilters: () => void;
   readonly onResetFilters: () => void;
 }
+
+const ASSIGNMENT_OPTIONS: ReadonlyArray<{
+  readonly value: CallAssignmentFilter;
+  readonly label: string;
+}> = [
+  { value: "all", label: "All Pending Calls" },
+  { value: "assigned", label: "Assigned Pending" },
+  { value: "unassigned", label: "Unassigned Pending" },
+];
 
 const DURATION_OPTIONS: ReadonlyArray<{
   readonly value: CallDurationBucket;
@@ -66,20 +89,32 @@ export function CallHistoryFilters({
   validationError,
   hasActiveFilters,
   hasPendingChanges,
+  onlyNewLeads = false,
   onSearchChange,
   onDraftChange,
   onApplyFilters,
   onResetFilters,
 }: CallHistoryFiltersProps) {
-  const outcomeOptions = useMemo<readonly FilterOption<LeadStatus>[]>(
+  const priorityOptions = useMemo<readonly FilterOption<LeadManagementPriority>[]>(
     () =>
-      LEAD_STATUSES.map((status) => ({
-        value: status,
-        label: status,
-        count: allRows.filter((row) => row.call.outcome === status).length,
+      LEAD_MANAGEMENT_PRIORITIES.map((priority) => ({
+        value: priority,
+        label: priority,
+        count: allRows.filter((row) => row.lead?.priority === priority).length,
       })),
     [allRows],
   );
+  const outcomeOptions = useMemo<readonly FilterOption<LeadStatus>[]>(() => {
+    const callOutcomePool: readonly LeadStatus[] = [
+      "NEW",
+      ...LEAD_ACTION_STATUSES,
+    ];
+    return callOutcomePool.map((status) => ({
+      value: status,
+      label: CALL_OUTCOME_FILTER_LABELS[status] ?? status,
+      count: allRows.filter((row) => row.call.outcome === status).length,
+    }));
+  }, [allRows]);
 
   const employeeItems = useMemo(
     () => [
@@ -185,46 +220,96 @@ export function CallHistoryFilters({
             </Select>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">
-              Call Outcome
-            </label>
-            <div>
-              <FilterDropdown
-                label="Call Outcomes"
-                options={outcomeOptions}
-                selectedValues={draftFilters.outcomes}
-                onChange={(values) => onDraftChange("outcomes", values)}
-                className="w-full justify-between"
-              />
-            </div>
-          </div>
+          {onlyNewLeads ? (
+            <>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Pending Queue Status
+                </label>
+                <Select
+                  items={ASSIGNMENT_OPTIONS}
+                  value={draftFilters.assignment}
+                  onValueChange={(value) => {
+                    if (value) {
+                      onDraftChange(
+                        "assignment",
+                        value as CallAssignmentFilter,
+                      );
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-full bg-surface text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    {ASSIGNMENT_OPTIONS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">
-              Call Duration
-            </label>
-            <Select
-              items={DURATION_OPTIONS}
-              value={draftFilters.duration}
-              onValueChange={(value) => {
-                if (value) {
-                  onDraftChange("duration", value as CallDurationBucket);
-                }
-              }}
-            >
-              <SelectTrigger className="h-9 w-full bg-surface text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent align="start">
-                {DURATION_OPTIONS.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Lead Priority
+                </label>
+                <div>
+                  <FilterDropdown
+                    label="All Priorities"
+                    options={priorityOptions}
+                    selectedValues={draftFilters.priorities}
+                    onChange={(values) => onDraftChange("priorities", values)}
+                    className="w-full justify-between"
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Call Outcome
+                </label>
+                <div>
+                  <FilterDropdown
+                    label="Call Outcomes"
+                    options={outcomeOptions}
+                    selectedValues={draftFilters.outcomes}
+                    onChange={(values) => onDraftChange("outcomes", values)}
+                    className="w-full justify-between"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Call Duration
+                </label>
+                <Select
+                  items={DURATION_OPTIONS}
+                  value={draftFilters.duration}
+                  onValueChange={(value) => {
+                    if (value) {
+                      onDraftChange("duration", value as CallDurationBucket);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-full bg-surface text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    {DURATION_OPTIONS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
 
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">

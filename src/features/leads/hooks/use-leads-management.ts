@@ -9,7 +9,6 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { initialEmployeeRecords } from "@/data/employees";
-import { triggerConvertedClientBillingSetup } from "@/features/clients/stores/client-conversion-store";
 import {
   leadManagementCallActivities,
   leadManagementEmployees,
@@ -34,6 +33,7 @@ import type {
   MeetingFormValues,
 } from "../schemas/lead.schema";
 import type {
+  DeletedLeadRecord,
   FollowUpPriority,
   LeadCallRecord,
   LeadFilterState,
@@ -50,13 +50,49 @@ import {
   getNextRecordId,
   getUpcomingFollowUpIso,
   getUpcomingMeetingIso,
+  LEAD_MEETING_MODE_LABELS,
   matchesLeadDatePreset,
 } from "../utils/lead-helpers";
 
 export const leadsKeys = createQueryKeys("leads");
 export const LEADS_LOCAL_STORAGE_KEY = "code_baza_crm_leads_workspace_v1";
+export const DELETED_LEAD_RETENTION_DAYS = 7;
+const DELETED_LEAD_RETENTION_MS =
+  DELETED_LEAD_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
+const notifiedFutureLeadKeys = new Set<string>();
 const emptySubscribe = () => () => { };
+
+function pruneExpiredDeletedLeads(
+  records: readonly DeletedLeadRecord[] | undefined,
+  nowMs: number,
+): DeletedLeadRecord[] {
+  if (!records || records.length === 0) {
+    return [];
+  }
+  return records.filter((item) => {
+    const expMs = Date.parse(item.expiresAt);
+    return Number.isFinite(expMs) && expMs > nowMs;
+  });
+}
+
+function mergeUniqueById<T extends { readonly id: string }>(
+  existing: readonly T[],
+  incoming: readonly T[],
+): T[] {
+  if (incoming.length === 0) {
+    return [...existing];
+  }
+  const seen = new Set(existing.map((item) => item.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
 
 function getInitialStoreData(): LeadManagementStoreData {
   return {
@@ -66,6 +102,7 @@ function getInitialStoreData(): LeadManagementStoreData {
     followUps: leadManagementFollowUps,
     meetings: leadManagementMeetings,
     timeline: leadManagementTimelineEvents,
+    deletedLeads: [],
   };
 }
 
@@ -114,6 +151,7 @@ function writeStoredLeadsData(data: LeadManagementStoreData): void {
 export const DEFAULT_LEAD_FILTERS: LeadFilterState = {
   search: "",
   statuses: [],
+  priorities: [],
   sources: [],
   employeeIds: [],
   locations: [],
@@ -127,10 +165,19 @@ export interface UseLeadsManagementOptions {
 export function useLeadsManagement(options?: UseLeadsManagementOptions) {
   const queryClient = useQueryClient();
   const initialFilters = options?.initialFilters;
+  const scopedStatuses = useMemo(
+    () =>
+      initialFilters?.statuses && initialFilters.statuses.length > 0
+        ? initialFilters.statuses
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const baseFilters = useMemo(
     () => ({
       ...DEFAULT_LEAD_FILTERS,
       ...initialFilters,
+      statuses: [],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -201,6 +248,29 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
     return () => window.removeEventListener("storage", handleStorage);
   }, [queryClient]);
 
+  useEffect(() => {
+    for (const lead of data.leads) {
+      if (
+        lead.status === "IN_FUTURE" &&
+        lead.futureContactDate &&
+        lead.futureContactDate <= referenceDate
+      ) {
+        const key = `${lead.id}|${lead.futureContactDate}`;
+        if (!notifiedFutureLeadKeys.has(key)) {
+          notifiedFutureLeadKeys.add(key);
+          notifyCrm({
+            title: `Future Lead Available to Talk Now · ${lead.businessName}`,
+            message: `${lead.contactPerson} (${lead.phone})${lead.futurePeriodLabel ? ` · ${lead.futurePeriodLabel}` : ""} scheduled for ${lead.futureContactDate}.`,
+            tone: "info",
+            category: "follow_up",
+            actionLabel: "Open Future Leads",
+            actionHref: `/admin/leads/future?leadId=${lead.id}`,
+          });
+        }
+      }
+    }
+  }, [data.leads, referenceDate]);
+
   const { data: employeeRecords = initialEmployeeRecords } = useQuery({
     queryKey: EMPLOYEES_WORKSPACE_KEY,
     queryFn: () =>
@@ -232,7 +302,17 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
         LEADS_STORE_KEY,
         (current) => {
           const base = current ?? readStoredLeadsData() ?? getInitialStoreData();
-          const next = updater(base);
+          const nextRaw = updater(base);
+          const nowMs = Date.now();
+          const next: LeadManagementStoreData = nextRaw.deletedLeads
+            ? {
+                ...nextRaw,
+                deletedLeads: pruneExpiredDeletedLeads(
+                  nextRaw.deletedLeads,
+                  nowMs,
+                ),
+              }
+            : nextRaw;
           writeStoredLeadsData(next);
           return next;
         },
@@ -241,11 +321,18 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
     [queryClient],
   );
 
+  const scopedLeads = useMemo(() => {
+    if (!scopedStatuses || scopedStatuses.length === 0) {
+      return data.leads;
+    }
+    return data.leads.filter((lead) => scopedStatuses.includes(lead.status));
+  }, [data.leads, scopedStatuses]);
+
   const filteredLeads = useMemo(() => {
     const query = filters.search.trim().toLowerCase();
     const refDate = new Date(`${referenceDate}T12:00:00`);
 
-    return data.leads.filter((lead) => {
+    return scopedLeads.filter((lead) => {
       if (query) {
         const employee = getEmployeeById(liveEmployees, lead.assignedEmployeeId);
         const searchableText = [
@@ -271,6 +358,13 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
       if (
         filters.statuses.length > 0 &&
         !filters.statuses.includes(lead.status)
+      ) {
+        return false;
+      }
+
+      if (
+        filters.priorities.length > 0 &&
+        !filters.priorities.includes(lead.priority)
       ) {
         return false;
       }
@@ -308,17 +402,17 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
 
       return true;
     });
-  }, [liveEmployees, data.leads, filters, referenceDate]);
+  }, [liveEmployees, scopedLeads, filters, referenceDate]);
 
   const locationOptions = useMemo(() => {
     const districts = Array.from(
-      new Set(data.leads.map((lead) => lead.district)),
+      new Set(scopedLeads.map((lead) => lead.district)),
     ).sort();
     return districts.map((district) => ({
       label: district,
       value: district,
     }));
-  }, [data.leads]);
+  }, [scopedLeads]);
 
   const kpis = useMemo(() => {
     const total = data.leads.length;
@@ -386,8 +480,8 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           district: values.district,
           town: values.town,
           area: values.area,
-          state: metadata?.state || undefined,
-          pincode: metadata?.pincode || undefined,
+          state: values.state || metadata?.state || undefined,
+          pincode: values.pincode || metadata?.pincode || undefined,
           fullAddress: values.fullAddress || undefined,
           googleMapsUrl: values.googleMapsUrl || undefined,
           googlePlaceId: metadata?.googlePlaceId || undefined,
@@ -517,6 +611,8 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
               district: values.district,
               town: values.town,
               area: values.area,
+              state: values.state || lead.state,
+              pincode: values.pincode || lead.pincode,
               fullAddress: values.fullAddress || undefined,
               googleMapsUrl: values.googleMapsUrl || undefined,
               websiteUrl: values.websiteUrl || undefined,
@@ -829,6 +925,7 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
             title: `Client meeting · ${targetLead.businessName}`,
             meetingDate: values.meetingDate,
             meetingTime: values.meetingTime,
+            meetingMode: values.meetingMode,
             location: values.meetingLocation || undefined,
             status: "SCHEDULED",
             notes: values.notes,
@@ -840,8 +937,8 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
             id: `TL-${Date.now()}-call-mtg`,
             leadId: values.leadId,
             type: "meeting_scheduled",
-            title: "Meeting scheduled from call",
-            description: `Meeting booked for ${values.meetingDate} at ${values.meetingTime}${values.meetingLocation ? ` (${values.meetingLocation})` : ""
+            title: `Meeting scheduled · ${LEAD_MEETING_MODE_LABELS[values.meetingMode]}`,
+            description: `${LEAD_MEETING_MODE_LABELS[values.meetingMode]} booked for ${values.meetingDate} at ${values.meetingTime}${values.meetingLocation ? ` (${values.meetingLocation})` : ""
               }.`,
             actorName: employee?.name ?? "Representative",
             timestamp: nowIso,
@@ -861,6 +958,14 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           meetingId: createdMeetingId,
           scheduledDate,
           scheduledTime,
+          futureContactDate:
+            values.outcome === "IN_FUTURE"
+              ? values.futureContactDate || undefined
+              : undefined,
+          futurePeriodLabel:
+            values.outcome === "IN_FUTURE"
+              ? values.futurePeriodLabel || undefined
+              : undefined,
           createdAt: nowIso,
         };
 
@@ -887,6 +992,14 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
                 latestCallAt: values.calledAt,
                 nextFollowUpAt,
                 nextMeetingAt,
+                futureContactDate:
+                  values.outcome === "IN_FUTURE"
+                    ? values.futureContactDate || undefined
+                    : undefined,
+                futurePeriodLabel:
+                  values.outcome === "IN_FUTURE"
+                    ? values.futurePeriodLabel || undefined
+                    : undefined,
                 lastActivityAt: nowIso,
                 updatedAt: nowIso,
               }
@@ -903,7 +1016,9 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
             ? ` · Moved to Follow-up Management (${values.followUpDate} at ${values.followUpTime})`
             : values.outcome === "MEETING_SCHEDULED"
               ? ` · Moved to Meeting Scheduled (${values.meetingDate} at ${values.meetingTime})`
-              : "";
+              : values.outcome === "IN_FUTURE" && values.futureContactDate
+                ? ` · Future contact scheduled for ${values.futureContactDate}${values.futurePeriodLabel ? ` (${values.futurePeriodLabel})` : ""}`
+                : "";
         const tone =
           values.outcome === "CONVERTED" ||
             values.outcome === "FOLLOW_UP" ||
@@ -916,14 +1031,11 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           message: `${employeeSnapshot?.name ?? "Rep"} marked ${previousStatus} → ${values.outcome}${scheduleSuffix}.`,
           tone,
           category: "call_action",
+          actionHref:
+            values.outcome === "CONVERTED"
+              ? "/admin/leads/converted"
+              : undefined,
         });
-
-        if (values.outcome === "CONVERTED") {
-          triggerConvertedClientBillingSetup({
-            ...targetLeadSnapshot,
-            status: "CONVERTED",
-          });
-        }
       }
     },
     [getCurrentEmployees, queryClient, updateStore],
@@ -1281,6 +1393,7 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           title: values.title,
           meetingDate: values.meetingDate,
           meetingTime: values.meetingTime,
+          meetingMode: values.meetingMode,
           location: values.location || undefined,
           status: "SCHEDULED",
           notes: values.notes || undefined,
@@ -1308,8 +1421,8 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
               id: `TL-${Date.now()}-mtg-new`,
               leadId,
               type: "meeting_scheduled",
-              title: "Meeting scheduled",
-              description: `${values.title} (${values.meetingDate} at ${values.meetingTime}).`,
+              title: `Meeting scheduled · ${LEAD_MEETING_MODE_LABELS[values.meetingMode]}`,
+              description: `${values.title} · ${LEAD_MEETING_MODE_LABELS[values.meetingMode]} (${values.meetingDate} at ${values.meetingTime}${values.location ? ` · ${values.location}` : ""}).`,
               actorName: employee?.name ?? "Aarav Mehta",
               timestamp: nowIso,
             },
@@ -1361,6 +1474,7 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
               employeeId: values.employeeId,
               meetingDate: values.meetingDate,
               meetingTime: values.meetingTime,
+              meetingMode: values.meetingMode,
               location: values.location || undefined,
               status: timeChanged ? ("RESCHEDULED" as const) : item.status,
               notes: values.notes || undefined,
@@ -1492,7 +1606,10 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
   );
 
   const changeLeadStatus = useCallback(
-    (values: ChangeStatusFormValues) => {
+    (
+      values: ChangeStatusFormValues,
+      options?: { readonly cancelExistingMeetings?: boolean },
+    ) => {
       const nowIso = new Date().toISOString();
       const snapshot =
         queryClient.getQueryData<LeadManagementStoreData>(LEADS_STORE_KEY) ??
@@ -1551,9 +1668,16 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           };
         });
 
+        const activeMeetingsForLead = prev.meetings.filter(
+          (mtg) =>
+            mtg.leadId === values.leadId &&
+            (mtg.status === "SCHEDULED" || mtg.status === "RESCHEDULED"),
+        );
+
         const isMeetingCompleted =
-          values.status === "MEETING_SCHEDULED" ||
-          values.status === "CONVERTED";
+          !options?.cancelExistingMeetings &&
+          (values.status === "MEETING_SCHEDULED" ||
+            values.status === "CONVERTED");
 
         const nextMeetings = prev.meetings.map((mtg): LeadMeetingRecord => {
           if (
@@ -1564,6 +1688,14 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           }
           return {
             ...mtg,
+            meetingMode:
+              isMeetingCompleted && values.meetingMode
+                ? values.meetingMode
+                : mtg.meetingMode,
+            notes:
+              isMeetingCompleted && values.notes?.trim()
+                ? values.notes.trim()
+                : mtg.notes,
             status: isMeetingCompleted
               ? ("COMPLETED" as const)
               : ("CANCELLED" as const),
@@ -1571,26 +1703,70 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           };
         });
 
-        const nextTimeline: LeadTimelineEvent[] = [
-          {
-            id: `TL-${Date.now()}-status`,
+        const baseMs = Date.now();
+        const afterIso = new Date(baseMs + 1).toISOString();
+        const furtherStepDescription =
+          values.notes?.trim() ||
+          (values.status === "FOLLOW_UP"
+            ? `Follow-up scheduled for ${values.followUpDate} at ${values.followUpTime}.`
+            : values.status === "MEETING_SCHEDULED"
+              ? `Meeting rescheduled for ${values.meetingDate} at ${values.meetingTime}${
+                  values.meetingLocation ? ` (${values.meetingLocation})` : ""
+                }.`
+              : values.status === "IN_FUTURE"
+                ? values.futureContactDate
+                  ? `Moved to Future Leads · Contact scheduled for ${values.futureContactDate}${values.futurePeriodLabel ? ` (${values.futurePeriodLabel})` : ""}.`
+                  : `Moved to Future Leads (no fixed date set).`
+                : `Moved lead from ${previousStatus} to ${values.status}.`);
+
+        const meetingEventEntries: LeadTimelineEvent[] = [];
+        if (options?.cancelExistingMeetings || (!isMeetingCompleted && activeMeetingsForLead.length > 0)) {
+          const cancelledSummary =
+            activeMeetingsForLead.length > 0
+              ? activeMeetingsForLead
+                  .map(
+                    (m) =>
+                      `${m.title} (${m.meetingDate} at ${m.meetingTime})`,
+                  )
+                  .join(", ")
+              : `${targetLead.businessName} scheduled meeting`;
+          meetingEventEntries.push({
+            id: `TL-${baseMs}-mtg-cancelled`,
             leadId: values.leadId,
-            type: "call_logged",
-            title: `Status changed · ${previousStatus} → ${values.status}`,
-            description:
-              values.notes?.trim() ||
-              (values.status === "FOLLOW_UP"
-                ? `Follow-up scheduled for ${values.followUpDate} at ${values.followUpTime}.`
-                : values.status === "MEETING_SCHEDULED"
-                  ? `Meeting scheduled for ${values.meetingDate} at ${values.meetingTime}${
-                      values.meetingLocation
-                        ? ` (${values.meetingLocation})`
-                        : ""
-                    }.`
-                  : `Moved lead from ${previousStatus} to ${values.status}.`),
+            type: "meeting_cancelled",
+            title: "Meeting Cancelled",
+            description: `${cancelledSummary} cancelled.${values.notes?.trim() ? ` Reason: ${values.notes.trim()}` : ""}`,
             actorName,
             timestamp: nowIso,
+          });
+        } else if (isMeetingCompleted && activeMeetingsForLead.length > 0 && values.status === "CONVERTED") {
+          const completedSummary = activeMeetingsForLead
+            .map((m) => `${m.title} (${m.meetingDate} at ${m.meetingTime})`)
+            .join(", ");
+          meetingEventEntries.push({
+            id: `TL-${baseMs}-mtg-completed`,
+            leadId: values.leadId,
+            type: "meeting_completed",
+            title: "Meeting Completed",
+            description: `${completedSummary} marked completed.${values.notes?.trim() ? ` Summary: ${values.notes.trim()}` : ""}`,
+            actorName,
+            timestamp: nowIso,
+          });
+        }
+
+        const nextTimeline: LeadTimelineEvent[] = [
+          {
+            id: `TL-${baseMs}-status`,
+            leadId: values.leadId,
+            type: "call_logged",
+            title: options?.cancelExistingMeetings
+              ? `Further Movement · MEETING_CANCELLED → ${values.status}`
+              : `Status changed · ${previousStatus} → ${values.status}`,
+            description: furtherStepDescription,
+            actorName,
+            timestamp: meetingEventEntries.length > 0 ? afterIso : nowIso,
           },
+          ...meetingEventEntries,
           ...prev.timeline,
         ];
 
@@ -1632,6 +1808,7 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
             title: `Client meeting · ${targetLead.businessName}`,
             meetingDate: values.meetingDate,
             meetingTime: values.meetingTime,
+            meetingMode: values.meetingMode,
             location: values.meetingLocation || undefined,
             status: "SCHEDULED",
             notes: values.notes || undefined,
@@ -1660,6 +1837,14 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
                   status: values.status,
                   nextFollowUpAt,
                   nextMeetingAt,
+                  futureContactDate:
+                    values.status === "IN_FUTURE"
+                      ? values.futureContactDate || undefined
+                      : undefined,
+                  futurePeriodLabel:
+                    values.status === "IN_FUTURE"
+                      ? values.futurePeriodLabel || undefined
+                      : undefined,
                   lastActivityAt: nowIso,
                   updatedAt: nowIso,
                 }
@@ -1676,10 +1861,20 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
             ? ` · Follow-up for ${values.followUpDate} at ${values.followUpTime}`
             : values.status === "MEETING_SCHEDULED"
               ? ` · Meeting for ${values.meetingDate} at ${values.meetingTime}`
-              : "";
+              : values.status === "IN_FUTURE" && values.futureContactDate
+                ? ` · Re-contact ${values.futureContactDate}${values.futurePeriodLabel ? ` (${values.futurePeriodLabel})` : ""}`
+                : "";
         notifyCrm({
-          title: `Status Updated · ${targetLeadSnapshot.businessName}`,
-          message: `${previousStatus} → ${values.status}${suffix}.`,
+          title: options?.cancelExistingMeetings
+            ? `Meeting Cancelled · ${targetLeadSnapshot.businessName}`
+            : values.status === "CONVERTED"
+              ? `Moved to Converted · ${targetLeadSnapshot.businessName}`
+              : `Status Updated · ${targetLeadSnapshot.businessName}`,
+          message: options?.cancelExistingMeetings
+            ? `Meeting cancelled → further movement: ${values.status}${suffix}.`
+            : values.status === "CONVERTED"
+              ? "Moved to Converted. Add quotation details on the Converted page to create the client account."
+              : `${previousStatus} → ${values.status}${suffix}.`,
           tone:
             values.status === "FOLLOW_UP" ||
             values.status === "MEETING_SCHEDULED" ||
@@ -1690,21 +1885,215 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
                 ? "warning"
                 : "info",
           category: "lead_crud",
+          actionHref:
+            values.status === "CONVERTED"
+              ? "/admin/leads/converted"
+              : undefined,
         });
-
-        if (values.status === "CONVERTED") {
-          triggerConvertedClientBillingSetup({
-            ...targetLeadSnapshot,
-            status: "CONVERTED",
-          });
-        }
       }
     },
     [getCurrentEmployees, queryClient, updateStore],
   );
 
+  const deleteLeads = useCallback(
+    (leadIds: readonly string[]) => {
+      const targetIdSet = new Set(leadIds);
+      if (targetIdSet.size === 0) {
+        return;
+      }
+
+      const deletedNames: string[] = [];
+      updateStore((prev) => {
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const expiresAt = new Date(
+          nowMs + DELETED_LEAD_RETENTION_MS,
+        ).toISOString();
+
+        const targetLeads = prev.leads.filter((lead) =>
+          targetIdSet.has(lead.id),
+        );
+        if (targetLeads.length === 0) {
+          return prev;
+        }
+
+        const newDeletedRecords: DeletedLeadRecord[] = targetLeads.map(
+          (lead) => {
+            deletedNames.push(lead.businessName);
+            return {
+              id: lead.id,
+              lead,
+              calls: prev.calls.filter((c) => c.leadId === lead.id),
+              followUps: prev.followUps.filter((f) => f.leadId === lead.id),
+              meetings: prev.meetings.filter((m) => m.leadId === lead.id),
+              timeline: prev.timeline.filter((t) => t.leadId === lead.id),
+              deletedAt: nowIso,
+              expiresAt,
+              deletedByName: "Aarav Mehta",
+              previousStatus: lead.status,
+            };
+          },
+        );
+
+        const existingDeleted = pruneExpiredDeletedLeads(
+          prev.deletedLeads,
+          nowMs,
+        ).filter((item) => !targetIdSet.has(item.id));
+
+        return {
+          ...prev,
+          leads: prev.leads.filter((lead) => !targetIdSet.has(lead.id)),
+          calls: prev.calls.filter((call) => !targetIdSet.has(call.leadId)),
+          followUps: prev.followUps.filter(
+            (fu) => !targetIdSet.has(fu.leadId),
+          ),
+          meetings: prev.meetings.filter(
+            (mtg) => !targetIdSet.has(mtg.leadId),
+          ),
+          timeline: prev.timeline.filter(
+            (event) => !targetIdSet.has(event.leadId),
+          ),
+          deletedLeads: [...newDeletedRecords, ...existingDeleted],
+        };
+      });
+
+      if (deletedNames.length > 0) {
+        notifyCrm({
+          title:
+            deletedNames.length === 1
+              ? `Lead Deleted · ${deletedNames[0]}`
+              : `${deletedNames.length} Leads Deleted`,
+          message:
+            "Moved to 7-day Deleted History. Restore any time within 7 days.",
+          tone: "warning",
+          category: "lead_crud",
+          actionLabel: "Open Restore Page",
+          actionHref: "/admin/leads/deleted",
+        });
+      }
+    },
+    [updateStore],
+  );
+
+  const restoreDeletedLeads = useCallback(
+    (leadIds: readonly string[]) => {
+      const targetIdSet = new Set(leadIds);
+      if (targetIdSet.size === 0) {
+        return;
+      }
+
+      const restoredNames: string[] = [];
+      updateStore((prev) => {
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const activeTrash = pruneExpiredDeletedLeads(prev.deletedLeads, nowMs);
+        const toRestore = activeTrash.filter((item) =>
+          targetIdSet.has(item.id),
+        );
+        if (toRestore.length === 0) {
+          return prev;
+        }
+
+        const restoredLeadItems: LeadRecord[] = [];
+        let nextCalls = [...prev.calls];
+        let nextFollowUps = [...prev.followUps];
+        let nextMeetings = [...prev.meetings];
+        let nextTimeline = [...prev.timeline];
+
+        for (const item of toRestore) {
+          restoredNames.push(item.lead.businessName);
+          restoredLeadItems.push({
+            ...item.lead,
+            updatedAt: nowIso,
+            lastActivityAt: nowIso,
+          });
+          nextCalls = mergeUniqueById(nextCalls, item.calls);
+          nextFollowUps = mergeUniqueById(nextFollowUps, item.followUps);
+          nextMeetings = mergeUniqueById(nextMeetings, item.meetings);
+          const restoredEvent: LeadTimelineEvent = {
+            id: `EVT-RESTORE-${item.id}-${nowMs}`,
+            leadId: item.id,
+            type: "lead_restored",
+            title: "Lead Restored from Deleted History",
+            description: `Restored ${item.lead.businessName} (${item.previousStatus}) within 7-day retention window.`,
+            actorName: "Aarav Mehta",
+            timestamp: nowIso,
+          };
+          nextTimeline = mergeUniqueById(nextTimeline, [
+            restoredEvent,
+            ...item.timeline,
+          ]);
+        }
+
+        return {
+          ...prev,
+          leads: mergeUniqueById(restoredLeadItems, prev.leads),
+          calls: nextCalls,
+          followUps: nextFollowUps,
+          meetings: nextMeetings,
+          timeline: nextTimeline,
+          deletedLeads: activeTrash.filter(
+            (item) => !targetIdSet.has(item.id),
+          ),
+        };
+      });
+
+      if (restoredNames.length > 0) {
+        notifyCrm({
+          title:
+            restoredNames.length === 1
+              ? `Lead Restored · ${restoredNames[0]}`
+              : `${restoredNames.length} Leads Restored`,
+          message: "Restored to All Leads with full call, follow-up, and meeting history.",
+          tone: "success",
+          category: "lead_crud",
+          actionLabel: "View All Leads",
+          actionHref: "/admin/leads",
+        });
+      }
+    },
+    [updateStore],
+  );
+
+  const permanentlyDeleteLeads = useCallback(
+    (leadIds: readonly string[]) => {
+      const targetIdSet = new Set(leadIds);
+      if (targetIdSet.size === 0) {
+        return;
+      }
+
+      updateStore((prev) => {
+        const nowMs = Date.now();
+        const activeTrash = pruneExpiredDeletedLeads(prev.deletedLeads, nowMs);
+        return {
+          ...prev,
+          deletedLeads: activeTrash.filter(
+            (item) => !targetIdSet.has(item.id),
+          ),
+        };
+      });
+
+      notifyCrm({
+        title: "Deleted Permanently",
+        message: `${leadIds.length} lead${leadIds.length === 1 ? "" : "s"} permanently removed from Deleted History.`,
+        tone: "info",
+        category: "lead_crud",
+      });
+    },
+    [updateStore],
+  );
+
+  const activeDeletedLeads = useMemo(() => {
+    const cutoffMs = Date.parse(`${referenceDate}T00:00:00.000Z`);
+    return pruneExpiredDeletedLeads(
+      data.deletedLeads,
+      Number.isFinite(cutoffMs) ? cutoffMs : 0,
+    ).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  }, [data.deletedLeads, referenceDate]);
+
   return {
     leads: data.leads,
+    deletedLeads: activeDeletedLeads,
     filteredLeads,
     employees: liveEmployees,
     calls: data.calls,
@@ -1721,6 +2110,9 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
     updateLead,
     importLeads,
     assignLeads,
+    deleteLeads,
+    restoreDeletedLeads,
+    permanentlyDeleteLeads,
     logCallActivity,
     changeLeadStatus,
     scheduleFollowUp,

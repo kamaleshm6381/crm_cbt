@@ -251,8 +251,8 @@ function RecordPaymentFormContent({
         </Button>
         <Button type="submit">
           {remainingAfter > 0
-            ? "Record Partial Payment & Generate Bill"
-            : "Record Full Payment & Generate Next Bill"}
+            ? "Record Partial Payment & Issue Receipt"
+            : "Record Full Payment & Issue Receipt"}
         </Button>
       </DialogFooter>
     </form>

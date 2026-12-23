@@ -62,8 +62,8 @@ export function EmployeeTable({
           cell: ({ row }) => {
             const { employee } = row.original;
             return (
-              <div className="flex min-w-44 items-center gap-2.5">
-                <Avatar className="size-8 border border-border">
+              <div className="flex min-w-[180px] max-w-[220px] items-center gap-2.5">
+                <Avatar className="size-8 shrink-0 border border-border">
                   <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
                     {employee.initials || getInitials(employee.name)}
                   </AvatarFallback>

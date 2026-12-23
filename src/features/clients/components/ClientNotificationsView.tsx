@@ -11,12 +11,23 @@ import {
   Check,
   CheckCircle2,
   CreditCard,
+  ExternalLink,
   Receipt,
+  RefreshCw,
+  RotateCcw,
 } from "lucide-react";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { EmptyState } from "@/components/common/empty-state";
+import {
+  FilterDropdown,
+  type FilterOption,
+} from "@/components/common/filter-dropdown";
 import { PageHeader } from "@/components/common/page-header";
+import { SearchInput } from "@/components/common/search-input";
 import { StatCard } from "@/components/common/stat-card";
 import { StatusBadge } from "@/components/common/status-badge";
+import { ResponsiveGrid } from "@/components/layout/responsive-grid";
+import { Toolbar } from "@/components/layout/toolbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/lib/formatters";
@@ -24,18 +35,30 @@ import { cn } from "@/lib/utils";
 import type { StatusTone } from "@/types";
 import { useClientsManagement } from "../hooks/useClientsManagement";
 import type {
+  ClientNotificationItem,
   ClientNotificationUrgency,
   ClientRecord,
+  RenewalAlertWindow,
 } from "../types/client.types";
 import { formatInrAmount } from "../utils/client.utils";
+import { CompleteRenewalDialog } from "./CompleteRenewalDialog";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 
-type AlertTab = "all" | "monthly" | "yearly" | "overdue";
+type AlertTab = "all" | "renewals" | "installments" | "overdue";
 
 const URGENCY_TONE: Record<ClientNotificationUrgency, StatusTone> = {
   OVERDUE: "danger",
   DUE_TODAY: "warning",
   UPCOMING: "info",
+};
+
+const WINDOW_LABELS: Record<RenewalAlertWindow, string> = {
+  OVERDUE: "After Expiry / Overdue",
+  DUE_TODAY: "Due Today",
+  "7_DAYS": "7-Day Alert",
+  "15_DAYS": "15-Day Alert",
+  "30_DAYS": "30-Day Alert",
+  UPCOMING: "Upcoming",
 };
 
 function formatDaysLabel(daysUntilDue: number): string {
@@ -56,43 +79,86 @@ export function ClientNotificationsView() {
     notifications,
     recordPayment,
     markBillPaid,
+    completeRenewal,
     acknowledgeNotification,
     sendReminderToBell,
   } = useClientsManagement();
 
   const [activeTab, setActiveTab] = useState<AlertTab>("all");
+  const [search, setSearch] = useState("");
+  const [selectedWindows, setSelectedWindows] = useState<RenewalAlertWindow[]>(
+    [],
+  );
   const [paymentDialogState, setPaymentDialogState] = useState<{
     readonly client: ClientRecord;
     readonly billId?: string;
   } | null>(null);
+  const [renewClient, setRenewClient] = useState<ClientRecord | null>(null);
+  const [confirmPaidNotif, setConfirmPaidNotif] =
+    useState<ClientNotificationItem | null>(null);
 
   const stats = useMemo(() => {
     const active = notifications.filter((n) => !n.acknowledged);
     return {
       total: active.length,
-      monthly: active.filter((n) => n.billingCycle === "MONTHLY").length,
-      yearly: active.filter((n) => n.billingCycle === "YEARLY").length,
+      renewals: active.filter((n) => n.kind === "RENEWAL_EXPIRY").length,
+      installments: active.filter((n) => n.kind === "PAYMENT_DUE").length,
       overdue: active.filter((n) => n.urgency === "OVERDUE").length,
     };
   }, [notifications]);
 
   const filteredNotifications = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return notifications.filter((item) => {
-      if (item.acknowledged) {
+      if (item.acknowledged) return false;
+      if (activeTab === "renewals" && item.kind !== "RENEWAL_EXPIRY")
+        return false;
+      if (activeTab === "installments" && item.kind !== "PAYMENT_DUE")
+        return false;
+      if (activeTab === "overdue" && item.urgency !== "OVERDUE") return false;
+      if (
+        selectedWindows.length > 0 &&
+        !selectedWindows.includes(item.alertWindow)
+      ) {
         return false;
       }
-      if (activeTab === "monthly") {
-        return item.billingCycle === "MONTHLY";
-      }
-      if (activeTab === "yearly") {
-        return item.billingCycle === "YEARLY";
-      }
-      if (activeTab === "overdue") {
-        return item.urgency === "OVERDUE";
+      if (q) {
+        const haystack = [
+          item.businessName,
+          item.contactPerson,
+          item.phone,
+          item.title,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [activeTab, notifications]);
+  }, [activeTab, notifications, search, selectedWindows]);
+
+  const windowOptions = useMemo<readonly FilterOption<RenewalAlertWindow>[]>(
+    () =>
+      (
+        [
+          "OVERDUE",
+          "DUE_TODAY",
+          "7_DAYS",
+          "15_DAYS",
+          "30_DAYS",
+          "UPCOMING",
+        ] as const
+      ).map((w) => ({
+        value: w,
+        label: WINDOW_LABELS[w],
+        count: notifications.filter(
+          (n) => !n.acknowledged && n.alertWindow === w,
+        ).length,
+      })),
+    [notifications],
+  );
+
+  const hasFilters = search.trim().length > 0 || selectedWindows.length > 0;
 
   const tabs: ReadonlyArray<{
     readonly id: AlertTab;
@@ -100,15 +166,19 @@ export function ClientNotificationsView() {
     readonly count: number;
   }> = [
     { id: "all", label: "All Alerts", count: stats.total },
-    { id: "monthly", label: "Monthly", count: stats.monthly },
-    { id: "yearly", label: "Yearly", count: stats.yearly },
+    {
+      id: "renewals",
+      label: "Yearly Renewals (30/15/7d)",
+      count: stats.renewals,
+    },
+    { id: "installments", label: "Payment Dues", count: stats.installments },
     { id: "overdue", label: "Overdue", count: stats.overdue },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Monthly & Yearly Alerts"
+        title="Renewal & Payment Alerts"
         badge={
           <StatusBadge tone={stats.overdue > 0 ? "danger" : "info"} size="sm">
             {stats.total} Active
@@ -117,7 +187,7 @@ export function ClientNotificationsView() {
         breadcrumbs={[
           { label: "Admin", href: "/admin" },
           { label: "Client Management", href: "/admin/clients" },
-          { label: "Monthly & Yearly Alerts" },
+          { label: "Renewal & Due Alerts" },
         ]}
         actions={
           <Button
@@ -128,12 +198,12 @@ export function ClientNotificationsView() {
             className="h-9 gap-1.5 bg-surface shadow-xs"
           >
             <Receipt className="size-3.5" aria-hidden="true" />
-            <span>Billing & Invoices</span>
+            <span>Payment Dashboard</span>
           </Button>
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ResponsiveGrid columns={4} gap="md">
         <StatCard
           label="Active Alerts"
           value={stats.total}
@@ -141,16 +211,16 @@ export function ClientNotificationsView() {
           tone="primary"
         />
         <StatCard
-          label="Monthly Reminders"
-          value={stats.monthly}
-          icon={<CalendarClock className="size-5" />}
-          tone="default"
+          label="Yearly Renewal Alerts"
+          value={stats.renewals}
+          icon={<RefreshCw className="size-5" />}
+          tone="success"
         />
         <StatCard
-          label="Yearly Reminders"
-          value={stats.yearly}
+          label="Installment / Invoice Dues"
+          value={stats.installments}
           icon={<CalendarClock className="size-5" />}
-          tone="success"
+          tone="default"
         />
         <StatCard
           label="Overdue"
@@ -158,7 +228,7 @@ export function ClientNotificationsView() {
           icon={<AlertTriangle className="size-5" />}
           tone={stats.overdue > 0 ? "danger" : "default"}
         />
-      </div>
+      </ResponsiveGrid>
 
       <div
         role="tablist"
@@ -197,10 +267,43 @@ export function ClientNotificationsView() {
         })}
       </div>
 
+      <Toolbar
+        actions={
+          hasFilters ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setSelectedWindows([]);
+              }}
+              className="h-9 gap-1.5 text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw className="size-3.5" />
+              <span>Reset</span>
+            </Button>
+          ) : null
+        }
+      >
+        <SearchInput
+          value={search}
+          onValueChange={setSearch}
+          placeholder="Search client, alert, phone..."
+          className="w-full sm:w-64"
+        />
+        <FilterDropdown
+          label="Due Window"
+          options={windowOptions}
+          selectedValues={selectedWindows}
+          onChange={setSelectedWindows}
+        />
+      </Toolbar>
+
       {filteredNotifications.length === 0 ? (
         <EmptyState
           icon={<BellRing className="size-5" />}
-          title="No pending billing alerts"
+          title="No pending renewal or payment alerts"
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -219,23 +322,29 @@ export function ClientNotificationsView() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <StatusBadge
                           tone={
-                            item.billingCycle === "YEARLY" ? "default" : "info"
+                            item.kind === "RENEWAL_EXPIRY"
+                              ? "default"
+                              : "info"
                           }
                           size="sm"
                         >
-                          {item.billingCycle === "YEARLY" ? "Yearly" : "Monthly"}
+                          {item.kind === "RENEWAL_EXPIRY"
+                            ? "Yearly Renewal"
+                            : "Payment Due"}
                         </StatusBadge>
                         <StatusBadge
                           tone={URGENCY_TONE[item.urgency]}
                           size="sm"
                           dot
                         >
+                          {WINDOW_LABELS[item.alertWindow]} ·{" "}
                           {formatDaysLabel(item.daysUntilDue)}
                         </StatusBadge>
                       </div>
-                      <p className="truncate font-medium text-foreground">
+                      <p className="truncate font-semibold text-foreground">
                         {item.businessName}
                       </p>
+                      <p className="text-xs text-foreground">{item.title}</p>
                       <p className="text-xs text-muted-foreground">
                         {item.contactPerson} · {item.phone}
                       </p>
@@ -252,34 +361,47 @@ export function ClientNotificationsView() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
-                    {client && item.billId ? (
+                    {item.kind === "RENEWAL_EXPIRY" && client ? (
                       <Button
                         type="button"
                         size="sm"
-                        onClick={() =>
-                          setPaymentDialogState({
-                            client,
-                            billId: item.billId,
-                          })
-                        }
+                        onClick={() => setRenewClient(client)}
                         className="h-8 gap-1.5 text-xs"
                       >
-                        <CreditCard className="size-3.5" />
-                        <span>Pay</span>
+                        <RefreshCw className="size-3.5" />
+                        <span>Renew Now</span>
                       </Button>
                     ) : null}
-                    {item.billId ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => markBillPaid(item.billId!)}
-                        className="h-8 gap-1.5 bg-surface text-xs"
-                      >
-                        <CheckCircle2 className="size-3.5" />
-                        <span>Mark Paid</span>
-                      </Button>
+
+                    {item.kind === "PAYMENT_DUE" && client && item.billId ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            setPaymentDialogState({
+                              client,
+                              billId: item.billId,
+                            })
+                          }
+                          className="h-8 gap-1.5 text-xs"
+                        >
+                          <CreditCard className="size-3.5" />
+                          <span>Pay</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setConfirmPaidNotif(item)}
+                          className="h-8 gap-1.5 bg-surface text-xs"
+                        >
+                          <CheckCircle2 className="size-3.5" />
+                          <span>Mark Paid</span>
+                        </Button>
+                      </>
                     ) : null}
+
                     <Button
                       type="button"
                       size="sm"
@@ -290,6 +412,22 @@ export function ClientNotificationsView() {
                       <Bell className="size-3.5" />
                       <span>Notify Bell</span>
                     </Button>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      nativeButton={false}
+                      render={
+                        <Link
+                          href={`/admin/clients/${item.clientId}` as Route}
+                        />
+                      }
+                      className="h-8 gap-1 bg-surface text-xs"
+                    >
+                      <ExternalLink className="size-3" />
+                      <span>Profile</span>
+                    </Button>
+
                     <Button
                       type="button"
                       size="sm"
@@ -311,9 +449,7 @@ export function ClientNotificationsView() {
       <RecordPaymentDialog
         open={paymentDialogState !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setPaymentDialogState(null);
-          }
+          if (!open) setPaymentDialogState(null);
         }}
         client={paymentDialogState?.client ?? null}
         openBills={
@@ -321,13 +457,40 @@ export function ClientNotificationsView() {
             ? bills.filter(
                 (b) =>
                   b.clientId === paymentDialogState.client.id &&
+                  !b.isPreservedHistorical &&
                   b.balanceInr > 0,
               )
             : []
         }
         initialBillId={paymentDialogState?.billId}
-        onSubmit={(clientId, values) => {
-          recordPayment(clientId, values);
+        onSubmit={recordPayment}
+      />
+
+      <CompleteRenewalDialog
+        open={renewClient !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenewClient(null);
+        }}
+        client={renewClient}
+        onSubmit={completeRenewal}
+      />
+
+      <ConfirmDialog
+        open={confirmPaidNotif !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmPaidNotif(null);
+        }}
+        title="Confirm Full Payment"
+        description={
+          confirmPaidNotif
+            ? `Mark ${confirmPaidNotif.title} (${formatInrAmount(confirmPaidNotif.balanceInr)}) paid in full?`
+            : undefined
+        }
+        confirmLabel="Confirm Settlement"
+        onConfirm={() => {
+          if (confirmPaidNotif?.billId) {
+            markBillPaid(confirmPaidNotif.billId);
+          }
         }}
       />
     </div>

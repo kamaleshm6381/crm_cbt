@@ -5,14 +5,15 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   BellRing,
   Building2,
   CalendarClock,
   CreditCard,
   ExternalLink,
-  Pencil,
   Plus,
   Receipt,
+  RefreshCw,
   RotateCcw,
 } from "lucide-react";
 import { ActionDropdown } from "@/components/common/action-dropdown";
@@ -28,11 +29,13 @@ import {
   createCrmColumnHelper,
   ReusableDataTable,
 } from "@/components/data-table";
+import { ResponsiveGrid } from "@/components/layout/responsive-grid";
 import { Toolbar } from "@/components/layout/toolbar";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/formatters";
 import type { StatusTone } from "@/types";
 import { useClientsManagement } from "../hooks/useClientsManagement";
+import { useClientConversionStore } from "../stores/client-conversion-store";
 import type {
   BillingCycle,
   BillPaymentStatus,
@@ -41,16 +44,18 @@ import type {
   ClientRecord,
 } from "../types/client.types";
 import { formatInrAmount } from "../utils/client.utils";
-import { ClientBillingSetupDialog } from "./ClientBillingSetupDialog";
 import { ClientBillReceiptDialog } from "./ClientBillReceiptDialog";
 import { ClientDetailsDrawer } from "./ClientDetailsDrawer";
+import { CompleteRenewalDialog } from "./CompleteRenewalDialog";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 
 interface ClientTableRow {
   readonly client: ClientRecord;
-  readonly totalBilledInr: number;
+  readonly quotationTotalInr: number;
   readonly totalPaidInr: number;
   readonly balanceInr: number;
+  readonly overdueAmountInr: number;
+  readonly nextRenewalDate: string | null;
 }
 
 const columnHelper = createCrmColumnHelper<ClientTableRow>();
@@ -64,24 +69,27 @@ const BILL_STATUS_TONE: Record<BillPaymentStatus, StatusTone> = {
 
 export function ClientsManagementView() {
   const router = useRouter();
+  const openNewContractSetup = useClientConversionStore(
+    (s) => s.openNewContractSetup,
+  );
   const {
     clients,
     bills,
     payments,
     notifications,
+    todayStr,
     isLoading,
-    updateClientBilling,
-    createBill,
+    getClientOverview,
     recordPayment,
+    completeRenewal,
   } = useClientsManagement();
 
   const [search, setSearch] = useState("");
   const [cycles, setCycles] = useState<BillingCycle[]>([]);
   const [statuses, setStatuses] = useState<BillPaymentStatus[]>([]);
+  const [dueWindows, setDueWindows] = useState<string[]>([]);
   const [drawerClientId, setDrawerClientId] = useState<string | null>(null);
-  const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
-  const [creatingBillClient, setCreatingBillClient] =
-    useState<ClientRecord | null>(null);
+  const [renewClient, setRenewClient] = useState<ClientRecord | null>(null);
   const [paymentDialogState, setPaymentDialogState] = useState<{
     readonly client: ClientRecord;
     readonly billId?: string;
@@ -94,19 +102,22 @@ export function ClientsManagementView() {
 
   const clientRows = useMemo<readonly ClientTableRow[]>(() => {
     return clients.map((client) => {
-      const clientBills = bills.filter((b) => b.clientId === client.id);
+      const ov = getClientOverview(client.id);
       return {
         client,
-        totalBilledInr: clientBills.reduce((s, b) => s + b.amountInr, 0),
-        totalPaidInr: clientBills.reduce((s, b) => s + b.paidAmountInr, 0),
-        balanceInr: clientBills.reduce((s, b) => s + b.balanceInr, 0),
+        quotationTotalInr: ov?.effectiveContractTotalInr ?? client.billAmountInr,
+        totalPaidInr: ov?.totalPaidInr ?? 0,
+        balanceInr: ov?.remainingBalanceInr ?? 0,
+        overdueAmountInr: ov?.overdueAmountInr ?? 0,
+        nextRenewalDate: ov?.nextRenewalDate ?? null,
       };
     });
-  }, [bills, clients]);
+  }, [clients, getClientOverview]);
 
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return clientRows.filter(({ client }) => {
+    return clientRows.filter((row) => {
+      const { client } = row;
       if (query) {
         const haystack = [
           client.id,
@@ -115,6 +126,7 @@ export function ClientsManagementView() {
           client.contactPerson,
           client.phone,
           client.locationLabel,
+          client.requiredService,
         ]
           .join(" ")
           .toLowerCase();
@@ -128,9 +140,22 @@ export function ClientsManagementView() {
       if (statuses.length > 0 && !statuses.includes(client.paymentStatus)) {
         return false;
       }
+      if (dueWindows.length > 0) {
+        const bucket =
+          row.balanceInr === 0
+            ? "settled"
+            : row.overdueAmountInr > 0 || client.paymentStatus === "OVERDUE"
+              ? "overdue"
+              : client.nextDueDate === todayStr
+                ? "due_today"
+                : "pending";
+        if (!dueWindows.includes(bucket)) {
+          return false;
+        }
+      }
       return true;
     });
-  }, [clientRows, cycles, search, statuses]);
+  }, [clientRows, cycles, dueWindows, search, statuses, todayStr]);
 
   const drawerClient = useMemo(
     () =>
@@ -141,23 +166,25 @@ export function ClientsManagementView() {
   );
 
   const stats = useMemo(() => {
-    const monthlyCount = clients.filter(
-      (c) => c.billingCycle === "MONTHLY",
+    const totalQuotation = clientRows.reduce(
+      (s, r) => s + r.quotationTotalInr,
+      0,
+    );
+    const totalCollected = clientRows.reduce((s, r) => s + r.totalPaidInr, 0);
+    const totalBalance = clientRows.reduce((s, r) => s + r.balanceInr, 0);
+    const overdueClients = clientRows.filter(
+      (r) => r.overdueAmountInr > 0,
     ).length;
-    const yearlyCount = clients.filter(
-      (c) => c.billingCycle === "YEARLY",
-    ).length;
-    const totalCollected = bills.reduce((sum, b) => sum + b.paidAmountInr, 0);
-    const totalBalance = bills.reduce((sum, b) => sum + b.balanceInr, 0);
+
     return {
       total: clients.length,
-      monthlyCount,
-      yearlyCount,
+      totalQuotation,
       totalCollected,
       totalBalance,
+      overdueClients,
       alertsCount: notifications.filter((n) => !n.acknowledged).length,
     };
-  }, [bills, clients, notifications]);
+  }, [clientRows, clients.length, notifications]);
 
   const cycleOptions: readonly FilterOption<BillingCycle>[] = [
     {
@@ -195,13 +222,56 @@ export function ClientsManagementView() {
     },
   ];
 
+  const dueOptions: readonly FilterOption<string>[] = [
+    {
+      label: "Overdue",
+      value: "overdue",
+      count: clientRows.filter(
+        (r) =>
+          r.balanceInr > 0 &&
+          (r.overdueAmountInr > 0 || r.client.paymentStatus === "OVERDUE"),
+      ).length,
+    },
+    {
+      label: "Due Today",
+      value: "due_today",
+      count: clientRows.filter(
+        (r) =>
+          r.balanceInr > 0 &&
+          r.overdueAmountInr === 0 &&
+          r.client.paymentStatus !== "OVERDUE" &&
+          r.client.nextDueDate === todayStr,
+      ).length,
+    },
+    {
+      label: "Pending Due",
+      value: "pending",
+      count: clientRows.filter(
+        (r) =>
+          r.balanceInr > 0 &&
+          r.overdueAmountInr === 0 &&
+          r.client.paymentStatus !== "OVERDUE" &&
+          r.client.nextDueDate !== todayStr,
+      ).length,
+    },
+    {
+      label: "Paid / Settled",
+      value: "settled",
+      count: clientRows.filter((r) => r.balanceInr === 0).length,
+    },
+  ];
+
   const hasFilters =
-    search.trim().length > 0 || cycles.length > 0 || statuses.length > 0;
+    search.trim().length > 0 ||
+    cycles.length > 0 ||
+    statuses.length > 0 ||
+    dueWindows.length > 0;
 
   const resetFilters = () => {
     setSearch("");
     setCycles([]);
     setStatuses([]);
+    setDueWindows([]);
   };
 
   const columns = useMemo(
@@ -216,40 +286,40 @@ export function ClientsManagementView() {
                 {row.original.client.id}
               </span>
               <span className="font-mono text-[10px] text-muted-foreground">
-                {row.original.client.leadId}
+                {row.original.client.leadId || "Manual"}
               </span>
             </div>
           ),
         }),
         columnHelper.accessor((row) => row.client.businessName, {
           id: "businessName",
-          header: "Client",
+          header: "Client & Service",
           cell: ({ row }) => (
-            <div className="min-w-44">
-              <p className="font-medium text-foreground">
+            <div className="min-w-[185px] max-w-[230px]">
+              <p
+                title={row.original.client.businessName}
+                className="truncate font-medium text-foreground"
+              >
                 {row.original.client.businessName}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p
+                title={`${row.original.client.contactPerson} · ${row.original.client.phone}`}
+                className="truncate text-xs text-muted-foreground"
+              >
                 {row.original.client.contactPerson} ·{" "}
                 {row.original.client.phone}
               </p>
             </div>
           ),
         }),
-        columnHelper.accessor((row) => row.client.billingCycle, {
-          id: "billingCycle",
-          header: "Plan",
-          cell: ({ getValue }) => {
-            const cycle = getValue();
-            return (
-              <StatusBadge
-                tone={cycle === "YEARLY" ? "default" : "info"}
-                size="sm"
-              >
-                {cycle === "YEARLY" ? "Yearly" : "Monthly"}
-              </StatusBadge>
-            );
-          },
+        columnHelper.accessor((row) => row.quotationTotalInr, {
+          id: "quotationTotalInr",
+          header: "Quotation",
+          cell: ({ getValue }) => (
+            <span className="font-medium text-foreground tabular-nums">
+              {formatInrAmount(getValue())}
+            </span>
+          ),
         }),
         columnHelper.accessor((row) => row.totalPaidInr, {
           id: "totalPaidInr",
@@ -271,11 +341,19 @@ export function ClientsManagementView() {
         }),
         columnHelper.accessor((row) => row.client.nextDueDate, {
           id: "nextDueDate",
-          header: "Next Due Date",
-          cell: ({ getValue }) => (
-            <span className="whitespace-nowrap text-sm text-foreground tabular-nums">
-              {formatDate(getValue(), "MMM d, yyyy")}
-            </span>
+          header: "Next Due / Renewal",
+          cell: ({ row }) => (
+            <div className="flex flex-col text-xs tabular-nums">
+              <span className="text-foreground">
+                Due {formatDate(row.original.client.nextDueDate, "MMM d, yyyy")}
+              </span>
+              {row.original.nextRenewalDate ? (
+                <span className="text-[10px] text-muted-foreground">
+                  Ren{" "}
+                  {formatDate(row.original.nextRenewalDate, "MMM d, yyyy")}
+                </span>
+              ) : null}
+            </div>
           ),
         }),
         columnHelper.accessor((row) => row.client.paymentStatus, {
@@ -318,7 +396,7 @@ export function ClientsManagementView() {
               className="h-9 gap-1.5 bg-surface shadow-xs"
             >
               <BellRing className="size-3.5" aria-hidden="true" />
-              <span>Alerts ({stats.alertsCount})</span>
+              <span>Renewal & Due Alerts ({stats.alertsCount})</span>
             </Button>
             <Button
               size="sm"
@@ -327,46 +405,43 @@ export function ClientsManagementView() {
               className="h-9 gap-1.5 shadow-xs"
             >
               <Receipt className="size-3.5" aria-hidden="true" />
-              <span>Billing & Invoices</span>
+              <span>Payment Dashboard</span>
             </Button>
           </div>
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ResponsiveGrid columns={4} gap="md">
         <StatCard
-          label="Total Clients"
-          value={stats.total}
+          label="Contract Portfolio"
+          value={formatInrAmount(stats.totalQuotation)}
           icon={<Building2 className="size-5" />}
           tone="primary"
-          trend={{
-            value: `${stats.monthlyCount}M · ${stats.yearlyCount}Y`,
-            direction: "neutral",
-          }}
+          trend={{ value: `${stats.total} Clients`, direction: "neutral" }}
           isLoading={isLoading}
         />
         <StatCard
-          label="Total Collected"
+          label="Revenue Collected"
           value={formatInrAmount(stats.totalCollected)}
           icon={<CreditCard className="size-5" />}
           tone="success"
           isLoading={isLoading}
         />
         <StatCard
-          label="Total Balance Due"
+          label="Outstanding Balance"
           value={formatInrAmount(stats.totalBalance)}
           icon={<CalendarClock className="size-5" />}
           tone={stats.totalBalance > 0 ? "warning" : "default"}
           isLoading={isLoading}
         />
         <StatCard
-          label="Payments Logged"
-          value={payments.length}
-          icon={<Receipt className="size-5" />}
-          tone="primary"
+          label="Overdue Accounts"
+          value={stats.overdueClients}
+          icon={<AlertTriangle className="size-5" />}
+          tone={stats.overdueClients > 0 ? "danger" : "default"}
           isLoading={isLoading}
         />
-      </div>
+      </ResponsiveGrid>
 
       <Toolbar
         actions={
@@ -387,7 +462,7 @@ export function ClientsManagementView() {
         <SearchInput
           value={search}
           onValueChange={setSearch}
-          placeholder="Search client, phone, ID..."
+          placeholder="Search client, service, phone, ID..."
           className="w-full sm:w-64"
         />
         <FilterDropdown
@@ -401,6 +476,12 @@ export function ClientsManagementView() {
           options={statusOptions}
           selectedValues={statuses}
           onChange={setStatuses}
+        />
+        <FilterDropdown
+          label="Due Status"
+          options={dueOptions}
+          selectedValues={dueWindows}
+          onChange={setDueWindows}
         />
       </Toolbar>
 
@@ -416,9 +497,16 @@ export function ClientsManagementView() {
         renderRowActions={(row) => (
           <ActionDropdown
             label={`${row.client.id} Actions`}
-            viewLabel="View Bills & Payments"
+            viewLabel="Open 7-Tab Drawer"
             onView={() => setDrawerClientId(row.client.id)}
             actions={[
+              {
+                id: "full-profile",
+                label: "Open Full Client Page",
+                icon: <ExternalLink className="size-4" />,
+                onClick: () =>
+                  router.push(`/admin/clients/${row.client.id}` as Route),
+              },
               ...(row.balanceInr > 0
                 ? [
                     {
@@ -431,27 +519,31 @@ export function ClientsManagementView() {
                   ]
                 : []),
               {
-                id: "edit-billing",
-                label: "Edit Plan & Billing",
-                icon: <Pencil className="size-4" />,
-                onClick: () => setEditingClient(row.client),
-              },
-              {
-                id: "new-bill",
-                label: "Create New Bill",
+                id: "new-contract",
+                label: "New Quotation / Service",
                 icon: <Plus className="size-4" />,
-                onClick: () => setCreatingBillClient(row.client),
+                onClick: () => openNewContractSetup(row.client.id),
               },
               {
-                id: "open-lead",
-                label: `Open Lead (${row.client.leadId})`,
-                icon: <ExternalLink className="size-4" />,
-                separatorBefore: true,
-                onClick: () =>
-                  router.push(
-                    `/admin/leads?leadId=${row.client.leadId}` as Route,
-                  ),
+                id: "renew-contract",
+                label: "Process Yearly Renewal",
+                icon: <RefreshCw className="size-4" />,
+                onClick: () => setRenewClient(row.client),
               },
+              ...(row.client.leadId
+                ? [
+                    {
+                      id: "open-lead",
+                      label: `Origin Lead (${row.client.leadId})`,
+                      icon: <ExternalLink className="size-4" />,
+                      separatorBefore: true,
+                      onClick: () =>
+                        router.push(
+                          `/admin/leads?leadId=${row.client.leadId}` as Route,
+                        ),
+                    },
+                  ]
+                : []),
             ]}
           />
         )}
@@ -478,22 +570,6 @@ export function ClientsManagementView() {
           }
         }}
         client={drawerClient}
-        bills={bills}
-        payments={payments}
-        onRecordPayment={(client, bill) =>
-          setPaymentDialogState({ client, billId: bill?.id })
-        }
-        onEditBilling={(client) => setEditingClient(client)}
-        onCreateBill={(client) => setCreatingBillClient(client)}
-        onViewBill={(bill, payment) => {
-          if (drawerClient) {
-            setReceiptState({
-              client: drawerClient,
-              bill,
-              payment: payment ?? null,
-            });
-          }
-        }}
       />
 
       <RecordPaymentDialog
@@ -509,6 +585,7 @@ export function ClientsManagementView() {
             ? bills.filter(
                 (b) =>
                   b.clientId === paymentDialogState.client.id &&
+                  !b.isPreservedHistorical &&
                   b.balanceInr > 0,
               )
             : []
@@ -517,33 +594,19 @@ export function ClientsManagementView() {
         onSubmit={(clientId, values) => {
           const payment = recordPayment(clientId, values);
           if (payment && paymentDialogState) {
-            const generatedBill: ClientBillRecord = {
-              id: payment.generatedBillId,
-              clientId,
-              leadId: payment.leadId,
-              invoiceNumber: payment.generatedInvoiceNumber,
-              billingCycle: payment.billingCycle,
-              amountInr:
-                payment.balanceAfterInr > 0
-                  ? payment.billTotalInr
-                  : paymentDialogState.client.billAmountInr,
-              paidAmountInr:
-                payment.balanceAfterInr > 0 ? payment.totalPaidAfterInr : 0,
-              balanceInr:
-                payment.balanceAfterInr > 0
-                  ? payment.balanceAfterInr
-                  : paymentDialogState.client.billAmountInr,
-              billDate: payment.paymentDate,
-              dueDate: payment.nextDueDate,
-              status: payment.balanceAfterInr > 0 ? "PARTIAL" : "PENDING",
-              createdAt: payment.createdAt,
-              updatedAt: payment.createdAt,
-            };
-            setReceiptState({
-              client: paymentDialogState.client,
-              bill: generatedBill,
-              payment,
-            });
+            const matchedBill = bills.find((b) => b.id === payment.billId);
+            if (matchedBill) {
+              setReceiptState({
+                client: paymentDialogState.client,
+                bill: {
+                  ...matchedBill,
+                  paidAmountInr: payment.totalPaidAfterInr,
+                  balanceInr: payment.balanceAfterInr,
+                  status: payment.balanceAfterInr === 0 ? "PAID" : "PARTIAL",
+                },
+                payment,
+              });
+            }
           }
         }}
       />
@@ -565,50 +628,13 @@ export function ClientsManagementView() {
         }
       />
 
-      <ClientBillingSetupDialog
-        open={editingClient !== null}
+      <CompleteRenewalDialog
+        open={renewClient !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setEditingClient(null);
-          }
+          if (!open) setRenewClient(null);
         }}
-        title="Edit Client Billing"
-        businessName={editingClient?.businessName ?? ""}
-        contactLabel={
-          editingClient
-            ? `${editingClient.id} · ${editingClient.phone}`
-            : ""
-        }
-        initialClient={editingClient}
-        submitLabel="Update Billing"
-        onSubmit={(values) => {
-          if (editingClient) {
-            updateClientBilling(editingClient.id, values);
-          }
-        }}
-      />
-
-      <ClientBillingSetupDialog
-        open={creatingBillClient !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setCreatingBillClient(null);
-          }
-        }}
-        title="Create New Bill"
-        businessName={creatingBillClient?.businessName ?? ""}
-        contactLabel={
-          creatingBillClient
-            ? `${creatingBillClient.id} · ${creatingBillClient.phone}`
-            : ""
-        }
-        initialClient={creatingBillClient}
-        submitLabel="Create Bill"
-        onSubmit={(values) => {
-          if (creatingBillClient) {
-            createBill(creatingBillClient.id, values);
-          }
-        }}
+        client={renewClient}
+        onSubmit={completeRenewal}
       />
     </div>
   );

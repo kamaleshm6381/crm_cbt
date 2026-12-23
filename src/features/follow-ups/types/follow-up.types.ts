@@ -23,6 +23,15 @@ export const FOLLOW_UP_COMPUTED_STATUSES = [
 export type FollowUpComputedStatus =
   (typeof FOLLOW_UP_COMPUTED_STATUSES)[number];
 
+export const FOLLOW_UP_DUE_BUCKETS = [
+  "due_today",
+  "overdue",
+  "upcoming",
+  "pending",
+] as const;
+
+export type FollowUpDueBucket = (typeof FOLLOW_UP_DUE_BUCKETS)[number];
+
 export interface FollowUpFilterState {
   readonly search: string;
   readonly employeeId: string;
@@ -30,6 +39,7 @@ export interface FollowUpFilterState {
   readonly dateTo: string;
   readonly priorities: readonly FollowUpPriority[];
   readonly statuses: readonly FollowUpComputedStatus[];
+  readonly dueBuckets: readonly FollowUpDueBucket[];
 }
 
 export interface FollowUpEnrichedRow {

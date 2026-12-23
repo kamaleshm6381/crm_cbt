@@ -1,13 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import { useRouter } from "next/navigation";
-import type { Route } from "next";
 import {
-  ArrowRightLeft,
   Download,
-  ExternalLink,
-  IndianRupee,
+  PhoneCall,
+  RefreshCw,
+  UserCheck,
 } from "lucide-react";
 import { ActionDropdown } from "@/components/common/action-dropdown";
 import {
@@ -26,7 +24,6 @@ import type { PipelineEnrichedOpportunity } from "../types/pipeline.types";
 import {
   buildPipelineCsvContent,
   formatInrCurrency,
-  isTerminalStage,
 } from "../utils/pipeline.utils";
 import { PipelineStageBadge } from "./PipelineStageBadge";
 
@@ -37,8 +34,10 @@ export interface PipelineTableProps {
   readonly isLoading?: boolean;
   readonly hasActiveFilters?: boolean;
   readonly onViewDetails: (opportunity: PipelineEnrichedOpportunity) => void;
-  readonly onChangeStage: (opportunity: PipelineEnrichedOpportunity) => void;
   readonly onEditDealValue: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onLogCall: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onChangeStatus: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onAssignEmployee: (opportunity: PipelineEnrichedOpportunity) => void;
   readonly onResetFilters: () => void;
 }
 
@@ -47,11 +46,12 @@ export function PipelineTable({
   isLoading = false,
   hasActiveFilters = false,
   onViewDetails,
-  onChangeStage,
   onEditDealValue,
+  onLogCall,
+  onChangeStatus,
+  onAssignEmployee,
   onResetFilters,
 }: PipelineTableProps) {
-  const router = useRouter();
 
   const handleExportCsv = () => {
     const csv = buildPipelineCsvContent(opportunities);
@@ -225,32 +225,26 @@ export function PipelineTable({
           renderRowActions={(row) => (
             <ActionDropdown
               label={`${row.leadId} Pipeline Actions`}
-              viewLabel="View Opportunity"
-              editLabel="Edit Deal Value"
               onView={() => onViewDetails(row)}
               onEdit={() => onEditDealValue(row)}
               actions={[
                 {
-                  id: "change-stage",
-                  label: isTerminalStage(row.salesStage)
-                    ? "Reopen Opportunity"
-                    : "Change Sales Stage",
-                  icon: <ArrowRightLeft className="size-4" />,
-                  onClick: () => onChangeStage(row),
+                  id: "log-call",
+                  label: "Log Call",
+                  icon: <PhoneCall className="size-4" />,
+                  onClick: () => onLogCall(row),
                 },
                 {
-                  id: "edit-value",
-                  label: "Update Forecast & Value",
-                  icon: <IndianRupee className="size-4" />,
-                  onClick: () => onEditDealValue(row),
+                  id: "change-status",
+                  label: "Change Status",
+                  icon: <RefreshCw className="size-4" />,
+                  onClick: () => onChangeStatus(row),
                 },
                 {
-                  id: "open-lead",
-                  label: "Open Original Lead",
-                  icon: <ExternalLink className="size-4" />,
-                  separatorBefore: true,
-                  onClick: () =>
-                    router.push(`/admin/leads?leadId=${row.leadId}` as Route),
+                  id: "assign",
+                  label: "Assign Employee",
+                  icon: <UserCheck className="size-4" />,
+                  onClick: () => onAssignEmployee(row),
                 },
               ]}
             />

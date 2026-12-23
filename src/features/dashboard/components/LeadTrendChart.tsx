@@ -72,30 +72,30 @@ export function LeadTrendChart({
                 type="monotone"
                 dataKey="generated"
                 name="Generated"
-                stroke="#2563EB"
-                fill="#2563EB"
-                fillOpacity={0.12}
-                strokeWidth={2}
+                stroke="#6C5DD3"
+                fill="#6C5DD3"
+                fillOpacity={0.14}
+                strokeWidth={2.5}
                 isAnimationActive={false}
               />
               <Area
                 type="monotone"
                 dataKey="contacted"
                 name="Contacted"
-                stroke="#F59E0B"
-                fill="#F59E0B"
-                fillOpacity={0.08}
-                strokeWidth={2}
+                stroke="#4BA3FF"
+                fill="#4BA3FF"
+                fillOpacity={0.1}
+                strokeWidth={2.5}
                 isAnimationActive={false}
               />
               <Area
                 type="monotone"
                 dataKey="converted"
                 name="Converted"
-                stroke="#16A34A"
-                fill="#16A34A"
-                fillOpacity={0.12}
-                strokeWidth={2}
+                stroke="#FF9F7F"
+                fill="#FF9F7F"
+                fillOpacity={0.14}
+                strokeWidth={2.5}
                 isAnimationActive={false}
               />
             </AreaChart>

@@ -13,14 +13,26 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  LEAD_ACTION_STATUSES,
+  LEAD_MANAGEMENT_PRIORITIES,
   LEAD_MANAGEMENT_SOURCES,
-  LEAD_STATUSES,
   type LeadDateFilterPreset,
   type LeadEmployee,
   type LeadFilterState,
+  type LeadManagementPriority,
   type LeadManagementSource,
   type LeadStatus,
 } from "../types/lead.types";
+
+const STATUS_OPTION_LABELS: Record<LeadStatus, string> = {
+  NEW: "New Lead",
+  FOLLOW_UP: "Follow-up",
+  MEETING_SCHEDULED: "Meeting Scheduled",
+  NOT_INTERESTED: "Not Interested",
+  IN_FUTURE: "Future Lead",
+  WRONG_NUMBER: "Invalid Leads",
+  CONVERTED: "Converted",
+};
 
 const DATE_PRESET_OPTIONS: ReadonlyArray<{
   readonly label: string;
@@ -37,6 +49,11 @@ export interface LeadsToolbarProps {
   readonly filters: LeadFilterState;
   readonly employees: readonly LeadEmployee[];
   readonly locationOptions: readonly FilterOption<string>[];
+  readonly allowedStatuses?: readonly LeadStatus[];
+  readonly dueFilterLabel?: string;
+  readonly dueFilterOptions?: readonly FilterOption<string>[];
+  readonly selectedDueFilters?: readonly string[];
+  readonly onDueFiltersChange?: (values: string[]) => void;
   readonly onFiltersChange: (next: LeadFilterState) => void;
   readonly onResetFilters: () => void;
 }
@@ -45,12 +62,27 @@ export function LeadsToolbar({
   filters,
   employees,
   locationOptions,
+  allowedStatuses,
+  dueFilterLabel = "Due Status",
+  dueFilterOptions,
+  selectedDueFilters = [],
+  onDueFiltersChange,
   onFiltersChange,
   onResetFilters,
 }: LeadsToolbarProps) {
-  const statusOptions: FilterOption<LeadStatus>[] = LEAD_STATUSES.map(
+  const showStatusFilter =
+    !allowedStatuses || allowedStatuses.length > 1;
+  const showDueFilter =
+    Boolean(dueFilterOptions && dueFilterOptions.length > 0 && onDueFiltersChange);
+
+  const statusPool: readonly LeadStatus[] =
+    allowedStatuses && allowedStatuses.length > 0
+      ? allowedStatuses
+      : ["NEW", ...LEAD_ACTION_STATUSES];
+
+  const statusOptions: FilterOption<LeadStatus>[] = statusPool.map(
     (status) => ({
-      label: status,
+      label: STATUS_OPTION_LABELS[status],
       value: status,
     }),
   );
@@ -59,6 +91,12 @@ export function LeadsToolbar({
     LEAD_MANAGEMENT_SOURCES.map((source) => ({
       label: source,
       value: source,
+    }));
+
+  const priorityOptions: FilterOption<LeadManagementPriority>[] =
+    LEAD_MANAGEMENT_PRIORITIES.map((priority) => ({
+      label: priority,
+      value: priority,
     }));
 
   const employeeOptions: FilterOption<string>[] = [
@@ -71,7 +109,9 @@ export function LeadsToolbar({
 
   const hasActiveFilters =
     filters.search.trim().length > 0 ||
-    filters.statuses.length > 0 ||
+    (showStatusFilter && filters.statuses.length > 0) ||
+    (showDueFilter && selectedDueFilters.length > 0) ||
+    filters.priorities.length > 0 ||
     filters.sources.length > 0 ||
     filters.employeeIds.length > 0 ||
     filters.locations.length > 0 ||
@@ -101,11 +141,29 @@ export function LeadsToolbar({
         className="w-full sm:w-64"
       />
 
+      {showStatusFilter ? (
+        <FilterDropdown
+          label="Status"
+          options={statusOptions}
+          selectedValues={filters.statuses}
+          onChange={(statuses) => onFiltersChange({ ...filters, statuses })}
+        />
+      ) : null}
+
+      {showDueFilter && dueFilterOptions && onDueFiltersChange ? (
+        <FilterDropdown
+          label={dueFilterLabel}
+          options={dueFilterOptions}
+          selectedValues={selectedDueFilters}
+          onChange={onDueFiltersChange}
+        />
+      ) : null}
+
       <FilterDropdown
-        label="Status"
-        options={statusOptions}
-        selectedValues={filters.statuses}
-        onChange={(statuses) => onFiltersChange({ ...filters, statuses })}
+        label="Priority"
+        options={priorityOptions}
+        selectedValues={filters.priorities}
+        onChange={(priorities) => onFiltersChange({ ...filters, priorities })}
       />
 
       <FilterDropdown

@@ -40,7 +40,9 @@ import {
   getLocalDateInputValue,
   LEAD_ACTION_STATUS_OPTIONS,
 } from "../utils/lead-helpers";
+import { FuturePeriodFields } from "./FuturePeriodFields";
 import { LeadStatusBadge } from "./LeadStatusBadge";
+import { MeetingScheduleFields } from "./MeetingScheduleFields";
 
 function getNowLocalDateTimeInput(): string {
   const now = new Date();
@@ -111,7 +113,10 @@ function CallFormContent({
       followUpTime: fallbackFollowUpTime,
       meetingDate: fallbackMeetingDate,
       meetingTime: fallbackMeetingTime,
+      meetingMode: "IN_PERSON",
       meetingLocation: "",
+      futureContactDate: lead.futureContactDate ?? "",
+      futurePeriodLabel: lead.futurePeriodLabel ?? "",
     },
   });
 
@@ -212,29 +217,21 @@ function CallFormContent({
             <CalendarCheck2 className="size-4 text-primary" />
             <span>Schedule Client Meeting</span>
           </div>
-          <div className="grid gap-3.5 sm:grid-cols-2">
-            <FormDatePicker
-              control={form.control}
-              name="meetingDate"
-              label="Meeting Date"
-              min={todayDate}
-              required
-            />
-            <FormInput
-              control={form.control}
-              name="meetingTime"
-              label="Meeting Time"
-              type="time"
-              required
-            />
-          </div>
-          <FormInput
+          <MeetingScheduleFields
             control={form.control}
-            name="meetingLocation"
-            label="Meeting Location / Link"
-            placeholder="e.g. Client office, Google Meet, or Zoom"
+            setValue={form.setValue}
+            todayDate={todayDate}
+            locationFieldName="meetingLocation"
           />
         </div>
+      ) : null}
+
+      {watchedOutcome === "IN_FUTURE" ? (
+        <FuturePeriodFields
+          control={form.control}
+          setValue={form.setValue}
+          todayDate={todayDate}
+        />
       ) : null}
 
       <div className="grid gap-3.5 sm:grid-cols-2">

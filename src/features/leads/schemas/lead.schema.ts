@@ -4,6 +4,7 @@ import {
   LEAD_ACTION_STATUSES,
   LEAD_MANAGEMENT_PRIORITIES,
   LEAD_MANAGEMENT_SOURCES,
+  LEAD_MEETING_MODES,
 } from "../types/lead.types";
 import { isPastDate, isPastDateTime } from "../utils/lead-helpers";
 
@@ -61,6 +62,8 @@ export const leadManagementFormSchema = z.object({
     .max(100, "Contact name is too long"),
   phone: indianPhoneSchema,
   alternatePhone: optionalPhoneSchema,
+  pincode: z.string().trim().max(12, "PIN code is too long").optional(),
+  state: z.string().trim().max(80).optional(),
   district: z.string().trim().min(2, "District is required").max(80),
   town: z.string().trim().min(2, "Town / City is required").max(80),
   area: z.string().trim().min(2, "Area / Locality is required").max(100),
@@ -117,7 +120,10 @@ export const callActivityFormSchema = z
     followUpTime: z.string().trim(),
     meetingDate: z.string().trim(),
     meetingTime: z.string().trim(),
+    meetingMode: z.enum(LEAD_MEETING_MODES),
     meetingLocation: z.string().trim().max(140, "Location is too long"),
+    futureContactDate: z.string().trim(),
+    futurePeriodLabel: z.string().trim().max(80, "Time period note is too long"),
   })
   .superRefine((values, ctx) => {
     if (values.outcome === "FOLLOW_UP") {
@@ -186,6 +192,27 @@ export const callActivityFormSchema = z
           message: "Meeting time must be in the future",
         });
       }
+
+      if (!values.meetingLocation) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["meetingLocation"],
+          message:
+            values.meetingMode === "IN_PERSON"
+              ? "Enter visit venue or client office address"
+              : "Enter meeting link or platform (Google Meet / Zoom)",
+        });
+      }
+    }
+
+    if (values.outcome === "IN_FUTURE" && values.futureContactDate) {
+      if (isPastDate(values.futureContactDate)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["futureContactDate"],
+          message: "Future date cannot be in the past",
+        });
+      }
     }
   });
 
@@ -199,7 +226,10 @@ export const changeStatusFormSchema = z
     followUpTime: z.string().trim(),
     meetingDate: z.string().trim(),
     meetingTime: z.string().trim(),
+    meetingMode: z.enum(LEAD_MEETING_MODES),
     meetingLocation: z.string().trim().max(140, "Location is too long"),
+    futureContactDate: z.string().trim(),
+    futurePeriodLabel: z.string().trim().max(80, "Time period note is too long"),
     notes: z.string().trim().max(500, "Notes must be 500 characters or fewer"),
   })
   .superRefine((values, ctx) => {
@@ -269,6 +299,27 @@ export const changeStatusFormSchema = z
           message: "Meeting time must be in the future",
         });
       }
+
+      if (!values.meetingLocation) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["meetingLocation"],
+          message:
+            values.meetingMode === "IN_PERSON"
+              ? "Enter visit venue or client office address"
+              : "Enter meeting link or platform (Google Meet / Zoom)",
+        });
+      }
+    }
+
+    if (values.status === "IN_FUTURE" && values.futureContactDate) {
+      if (isPastDate(values.futureContactDate)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["futureContactDate"],
+          message: "Future date cannot be in the past",
+        });
+      }
     }
   });
 
@@ -326,6 +377,7 @@ export const meetingFormSchema = z
         message: "Meeting date cannot be in the past",
       }),
     meetingTime: z.string().trim().min(1, "Select a meeting time"),
+    meetingMode: z.enum(LEAD_MEETING_MODES),
     location: z.string().trim().max(140, "Location is too long"),
     notes: z.string().trim().max(400),
   })
@@ -340,6 +392,17 @@ export const meetingFormSchema = z
         code: "custom",
         path: ["meetingTime"],
         message: "Meeting time must be in the future",
+      });
+    }
+
+    if (!values.location) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["location"],
+        message:
+          values.meetingMode === "IN_PERSON"
+            ? "Enter visit venue or client office address"
+            : "Enter meeting link or platform (Google Meet / Zoom)",
       });
     }
   });

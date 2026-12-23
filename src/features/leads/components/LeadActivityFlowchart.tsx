@@ -11,6 +11,7 @@ import {
   History,
   PhoneCall,
   Plus,
+  RotateCcw,
   UserCheck,
   X,
 } from "lucide-react";
@@ -100,6 +101,12 @@ const FLOW_EVENT_META: Record<
     nodeClass: "border-danger/40 bg-danger/10 text-danger",
     cardBorderClass: "border-danger/25",
   },
+  lead_restored: {
+    icon: RotateCcw,
+    label: "Lead Restored",
+    nodeClass: "border-success/40 bg-success/10 text-success",
+    cardBorderClass: "border-success/25",
+  },
 };
 
 export interface LeadActivityFlowchartProps {
@@ -139,6 +146,14 @@ export function LeadActivityFlowchart({
         if (stages[stages.length - 1] !== "MEETING_SCHEDULED") {
           stages.push("MEETING_SCHEDULED");
         }
+      } else if (ev.type === "meeting_cancelled") {
+        if (stages[stages.length - 1] !== "MEETING_CANCELLED") {
+          stages.push("MEETING_CANCELLED");
+        }
+      } else if (ev.type === "meeting_completed") {
+        if (stages[stages.length - 1] !== "MEETING_COMPLETED") {
+          stages.push("MEETING_COMPLETED");
+        }
       } else if (ev.type === "call_logged") {
         const match = /→\s*([A-Z_]+)/.exec(ev.title);
         const nextStage = match?.[1];
@@ -174,9 +189,13 @@ export function LeadActivityFlowchart({
                 <span
                   className={cn(
                     "inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium",
-                    idx === stageTrail.length - 1
-                      ? "border-primary/40 bg-primary/10 font-semibold text-primary"
-                      : "border-border bg-surface text-muted-foreground",
+                    stage === "MEETING_CANCELLED"
+                      ? "border-danger/35 bg-danger/10 font-semibold text-danger"
+                      : stage === "MEETING_COMPLETED"
+                        ? "border-success/35 bg-success/10 font-semibold text-success"
+                        : idx === stageTrail.length - 1
+                          ? "border-primary/40 bg-primary/10 font-semibold text-primary"
+                          : "border-border bg-surface text-muted-foreground",
                   )}
                 >
                   {stage}

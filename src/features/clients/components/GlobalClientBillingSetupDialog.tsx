@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import type { LeadRecord } from "@/features/leads/types/lead.types";
 import { useClientsManagement } from "../hooks/useClientsManagement";
 import { useClientConversionStore } from "../stores/client-conversion-store";
-import { ClientBillingSetupDialog } from "./ClientBillingSetupDialog";
+import { formatQuotationNumber } from "../utils/client.utils";
+import { ContractConversionDialog } from "./ContractConversionDialog";
 
-function ActiveClientBillingSetupDialog({
+function ActiveClientContractDialog({
   pendingLead,
+  existingClientId,
 }: {
-  readonly pendingLead: LeadRecord;
+  readonly pendingLead: LeadRecord | null;
+  readonly existingClientId: string | null;
 }) {
   const router = useRouter();
   const closeBillingSetup = useClientConversionStore(
@@ -18,34 +21,67 @@ function ActiveClientBillingSetupDialog({
   );
   const {
     clients,
-    ensureClientForConvertedLead,
-    saveClientBillingFromLead,
+    contracts,
+    createContractWithSchedule,
   } = useClientsManagement();
 
-  const existingClient =
-    clients.find((c) => c.leadId === pendingLead.id) ?? null;
+  const existingClient = existingClientId
+    ? (clients.find((c) => c.id === existingClientId) ?? null)
+    : pendingLead
+      ? (clients.find((c) => c.leadId === pendingLead.id) ?? null)
+      : null;
+
+  const defaultQuotationNo = formatQuotationNumber(contracts);
+  const isNewContractOnExistingClient = Boolean(
+    existingClientId && existingClient,
+  );
 
   return (
-    <ClientBillingSetupDialog
+    <ContractConversionDialog
       open
       onOpenChange={(nextOpen) => {
         if (!nextOpen) {
-          ensureClientForConvertedLead(pendingLead);
           closeBillingSetup();
         }
       }}
-      title="Client Billing Setup"
-      businessName={pendingLead.businessName}
-      contactLabel={`${pendingLead.id} · ${pendingLead.phone}`}
-      initialClient={existingClient}
-      submitLabel="Save Billing Setup"
-      secondarySubmitLabel="Save & Open Clients"
-      onSubmit={(values, goToClients) => {
-        saveClientBillingFromLead(pendingLead, values);
-        closeBillingSetup();
-        if (goToClients) {
-          router.push("/admin/clients" as Route);
+      title={
+        isNewContractOnExistingClient
+          ? `New Quotation & Contract · ${existingClient?.businessName ?? ""}`
+          : "Client Conversion & Contract Setup"
+      }
+      lead={pendingLead}
+      existingClient={existingClient}
+      defaultQuotationNumber={defaultQuotationNo}
+      showArchivePreviousOption={isNewContractOnExistingClient}
+      submitLabel={
+        isNewContractOnExistingClient
+          ? "Create Contract & Schedule"
+          : "Convert & Save Contract"
+      }
+      secondarySubmitLabel="Save & Open Client Profile"
+      onSubmit={({
+        values,
+        lineItems,
+        stagesDraft,
+        archivePreviousContract,
+        goToClients,
+      }) => {
+        const res = createContractWithSchedule({
+          lead: pendingLead,
+          clientId: existingClient?.id ?? existingClientId,
+          values,
+          lineItems,
+          stagesDraft,
+          archivePreviousContract,
+        });
+        if (!res.ok) {
+          return res;
         }
+        closeBillingSetup();
+        if (goToClients && res.clientId) {
+          router.push(`/admin/clients/${res.clientId}` as Route);
+        }
+        return res;
       }}
     />
   );
@@ -55,10 +91,18 @@ export function GlobalClientBillingSetupDialog() {
   const pendingLead = useClientConversionStore(
     (state) => state.pendingConvertedLead,
   );
+  const existingClientId = useClientConversionStore(
+    (state) => state.existingClientIdForContract,
+  );
 
-  if (!pendingLead) {
+  if (!pendingLead && !existingClientId) {
     return null;
   }
 
-  return <ActiveClientBillingSetupDialog pendingLead={pendingLead} />;
+  return (
+    <ActiveClientContractDialog
+      pendingLead={pendingLead}
+      existingClientId={existingClientId}
+    />
+  );
 }

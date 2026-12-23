@@ -1,4 +1,5 @@
 export { CallActivityDialog } from "./components/CallActivityDialog";
+export { DeletedLeadsView } from "./components/DeletedLeadsView";
 export { FollowUpFormDialog } from "./components/FollowUpFormDialog";
 export { ImportLeadsDialog } from "./components/ImportLeadsDialog";
 export { LeadActivityFlowchart } from "./components/LeadActivityFlowchart";
@@ -8,18 +9,11 @@ export { LeadFormDialog, LeadFormContent } from "./components/LeadFormDialog";
 export { LeadsBulkActionsBar } from "./components/LeadsBulkActionsBar";
 export { LeadsHeader } from "./components/LeadsHeader";
 export { LeadsKpiGrid } from "./components/LeadsKpiGrid";
-export {
-  InvalidLeadsKpiGrid,
-  type InvalidLeadsKpiFilterKey,
-} from "./components/InvalidLeadsKpiGrid";
-export {
-  MeetingsKpiGrid,
-  type MeetingKpiFilterKey,
-} from "./components/MeetingsKpiGrid";
-export {
-  NotInterestedKpiGrid,
-  type NotInterestedKpiFilterKey,
-} from "./components/NotInterestedKpiGrid";
+export { FutureLeadsKpiGrid } from "./components/FutureLeadsKpiGrid";
+export { FuturePeriodFields } from "./components/FuturePeriodFields";
+export { InvalidLeadsKpiGrid } from "./components/InvalidLeadsKpiGrid";
+export { MeetingsKpiGrid } from "./components/MeetingsKpiGrid";
+export { NotInterestedKpiGrid } from "./components/NotInterestedKpiGrid";
 export { LeadsManagementView } from "./components/LeadsManagementView";
 export { NewLeadFormView } from "./components/NewLeadFormView";
 export {
@@ -58,6 +52,7 @@ export {
   LEAD_MEETING_STATUSES,
   LEAD_STATUSES,
   type CallOutcome,
+  type DeletedLeadRecord,
   type FollowUpHistoryAction,
   type FollowUpPriority,
   type LeadCallOutcome,

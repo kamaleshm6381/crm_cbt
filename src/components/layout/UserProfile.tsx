@@ -28,7 +28,7 @@ export function UserProfile({
     return (
       <div
         className={cn(
-          "flex flex-col items-center gap-2 border-t border-border p-3",
+          "flex flex-col items-center gap-2 border-t border-white/10 p-3",
           className,
         )}
       >
@@ -42,8 +42,8 @@ export function UserProfile({
               />
             }
           >
-            <Avatar className="size-8 border border-border">
-              <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+            <Avatar className="size-8 border border-white/20">
+              <AvatarFallback className="bg-[#6C5DD3] text-xs font-semibold text-white">
                 {user.initials}
               </AvatarFallback>
             </Avatar>
@@ -65,7 +65,7 @@ export function UserProfile({
                 size="icon-sm"
                 onClick={onLogout}
                 aria-label="Logout"
-                className="text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                className="text-white/70 hover:bg-white/10 hover:text-white"
               />
             }
           >
@@ -82,21 +82,21 @@ export function UserProfile({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 border-t border-border p-3",
+        "flex items-center justify-between gap-2 border-t border-white/10 p-3",
         className,
       )}
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <Avatar className="size-8 shrink-0 border border-border">
-          <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+        <Avatar className="size-9 shrink-0 border border-white/20">
+          <AvatarFallback className="bg-[#6C5DD3] text-xs font-semibold text-white">
             {user.initials}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-foreground">
+          <p className="truncate text-sm font-medium text-white">
             {user.name}
           </p>
-          <p className="truncate text-xs text-muted-foreground">{user.role}</p>
+          <p className="truncate text-xs text-white/60">{user.role}</p>
         </div>
       </div>
 
@@ -107,7 +107,7 @@ export function UserProfile({
         onClick={onLogout}
         aria-label="Logout"
         title="Logout"
-        className="shrink-0 text-muted-foreground hover:bg-danger/10 hover:text-danger"
+        className="shrink-0 text-white/70 hover:bg-white/10 hover:text-white"
       >
         <LogOut className="size-4" aria-hidden="true" />
       </Button>

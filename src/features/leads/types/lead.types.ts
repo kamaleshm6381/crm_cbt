@@ -19,6 +19,7 @@ export type LeadManagementStatus = LeadStatus;
 export const LEAD_ACTION_STATUSES = [
   "FOLLOW_UP",
   "MEETING_SCHEDULED",
+  "IN_FUTURE",
   "NOT_INTERESTED",
   "WRONG_NUMBER",
   "CONVERTED",
@@ -86,6 +87,10 @@ export const LEAD_MEETING_STATUSES = [
 
 export type LeadMeetingStatus = (typeof LEAD_MEETING_STATUSES)[number];
 
+export const LEAD_MEETING_MODES = ["IN_PERSON", "ONLINE"] as const;
+
+export type LeadMeetingMode = (typeof LEAD_MEETING_MODES)[number];
+
 export type LeadDateFilterPreset =
   | "all"
   | "today"
@@ -131,6 +136,8 @@ export interface LeadRecord {
   readonly assignedEmployeeId?: string;
   readonly nextFollowUpAt?: string;
   readonly nextMeetingAt?: string;
+  readonly futureContactDate?: string;
+  readonly futurePeriodLabel?: string;
   readonly lastActivityAt: string;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -149,6 +156,8 @@ export interface LeadCallRecord {
   readonly meetingId?: string;
   readonly scheduledDate?: string;
   readonly scheduledTime?: string;
+  readonly futureContactDate?: string;
+  readonly futurePeriodLabel?: string;
   readonly createdAt: string;
 }
 
@@ -176,6 +185,7 @@ export interface LeadMeetingRecord {
   readonly title: string;
   readonly meetingDate: string;
   readonly meetingTime: string;
+  readonly meetingMode?: LeadMeetingMode;
   readonly location?: string;
   readonly status: LeadMeetingStatus;
   readonly notes?: string;
@@ -194,7 +204,8 @@ export type LeadTimelineEventType =
   | "meeting_scheduled"
   | "meeting_updated"
   | "meeting_completed"
-  | "meeting_cancelled";
+  | "meeting_cancelled"
+  | "lead_restored";
 
 export interface LeadTimelineEvent {
   readonly id: string;
@@ -209,10 +220,24 @@ export interface LeadTimelineEvent {
 export interface LeadFilterState {
   readonly search: string;
   readonly statuses: readonly LeadStatus[];
+  readonly priorities: readonly LeadManagementPriority[];
   readonly sources: readonly LeadManagementSource[];
   readonly employeeIds: readonly string[];
   readonly locations: readonly string[];
   readonly datePreset: LeadDateFilterPreset;
+}
+
+export interface DeletedLeadRecord {
+  readonly id: string;
+  readonly lead: LeadRecord;
+  readonly calls: readonly LeadCallRecord[];
+  readonly followUps: readonly LeadFollowUpRecord[];
+  readonly meetings: readonly LeadMeetingRecord[];
+  readonly timeline: readonly LeadTimelineEvent[];
+  readonly deletedAt: string;
+  readonly expiresAt: string;
+  readonly deletedByName: string;
+  readonly previousStatus: LeadStatus;
 }
 
 export interface LeadManagementStoreData {
@@ -222,4 +247,5 @@ export interface LeadManagementStoreData {
   readonly followUps: readonly LeadFollowUpRecord[];
   readonly meetings: readonly LeadMeetingRecord[];
   readonly timeline: readonly LeadTimelineEvent[];
+  readonly deletedLeads?: readonly DeletedLeadRecord[];
 }

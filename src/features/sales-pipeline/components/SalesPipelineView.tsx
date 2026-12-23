@@ -8,6 +8,10 @@ import { BarChart3, ExternalLink, Kanban, Table2 } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CallActivityDialog } from "@/features/leads/components/CallActivityDialog";
+import { ChangeStatusDialog } from "@/features/leads/components/ChangeStatusDialog";
+import { LeadAssignmentDialog } from "@/features/leads/components/LeadAssignmentDialog";
+import type { LeadRecord } from "@/features/leads/types/lead.types";
 import { cn } from "@/lib/utils";
 import { usePipeline } from "../hooks/usePipeline";
 import { usePipelineAnalytics } from "../hooks/usePipelineAnalytics";
@@ -32,6 +36,10 @@ type PipelineWorkspaceTab = "board" | "table" | "analytics";
 export function SalesPipelineView() {
   const {
     opportunities,
+    leads,
+    leadEmployees,
+    followUps,
+    meetings,
     employees,
     overviewStats,
     valueSummary,
@@ -40,6 +48,9 @@ export function SalesPipelineView() {
     moveOpportunityStage,
     updateOpportunityDetails,
     updateOpportunityPriority,
+    logCallActivity,
+    changeLeadStatus,
+    assignLeads,
   } = usePipeline();
 
   const {
@@ -71,6 +82,13 @@ export function SalesPipelineView() {
     readonly presetTargetStage: SalesPipelineStage | null;
   } | null>(null);
   const [editingLeadId, setEditingLeadId] = useState<string | null>(null);
+  const [callTargetLead, setCallTargetLead] = useState<LeadRecord | null>(null);
+  const [statusTargetLead, setStatusTargetLead] = useState<LeadRecord | null>(
+    null,
+  );
+  const [assignmentTargets, setAssignmentTargets] = useState<
+    readonly LeadRecord[]
+  >([]);
 
   const selectedOpportunity = useMemo(
     () =>
@@ -122,6 +140,32 @@ export function SalesPipelineView() {
 
   const handleEditDealValue = (opportunity: PipelineEnrichedOpportunity) => {
     setEditingLeadId(opportunity.leadId);
+  };
+
+  const resolveLeadForOpportunity = (
+    opportunity: PipelineEnrichedOpportunity,
+  ): LeadRecord | null =>
+    leads.find((item) => item.id === opportunity.leadId) ?? null;
+
+  const handleLogCall = (opportunity: PipelineEnrichedOpportunity) => {
+    const targetLead = resolveLeadForOpportunity(opportunity);
+    if (targetLead) {
+      setCallTargetLead(targetLead);
+    }
+  };
+
+  const handleChangeStatus = (opportunity: PipelineEnrichedOpportunity) => {
+    const targetLead = resolveLeadForOpportunity(opportunity);
+    if (targetLead) {
+      setStatusTargetLead(targetLead);
+    }
+  };
+
+  const handleAssignEmployee = (opportunity: PipelineEnrichedOpportunity) => {
+    const targetLead = resolveLeadForOpportunity(opportunity);
+    if (targetLead) {
+      setAssignmentTargets([targetLead]);
+    }
   };
 
   return (
@@ -264,6 +308,9 @@ export function SalesPipelineView() {
               onRequestStageConfirmation={handleRequestStageChange}
               onViewDetails={handleViewDetails}
               onEditDealValue={handleEditDealValue}
+              onLogCall={handleLogCall}
+              onChangeStatus={handleChangeStatus}
+              onAssignEmployee={handleAssignEmployee}
             />
           ) : (
             <PipelineTable
@@ -271,8 +318,10 @@ export function SalesPipelineView() {
               isLoading={isLoading}
               hasActiveFilters={hasActiveFilters}
               onViewDetails={handleViewDetails}
-              onChangeStage={(item) => handleRequestStageChange(item, null)}
               onEditDealValue={handleEditDealValue}
+              onLogCall={handleLogCall}
+              onChangeStatus={handleChangeStatus}
+              onAssignEmployee={handleAssignEmployee}
               onResetFilters={resetFilters}
             />
           )}
@@ -314,6 +363,49 @@ export function SalesPipelineView() {
         }}
         opportunity={editingOpportunity}
         onSave={updateOpportunityDetails}
+      />
+
+      <CallActivityDialog
+        open={callTargetLead !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCallTargetLead(null);
+          }
+        }}
+        lead={callTargetLead}
+        employees={leadEmployees}
+        onSubmit={(values) => {
+          logCallActivity(values);
+        }}
+      />
+
+      <ChangeStatusDialog
+        open={statusTargetLead !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setStatusTargetLead(null);
+          }
+        }}
+        lead={statusTargetLead}
+        followUps={followUps}
+        meetings={meetings}
+        onSubmit={(values) => {
+          changeLeadStatus(values);
+        }}
+      />
+
+      <LeadAssignmentDialog
+        open={assignmentTargets.length > 0}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAssignmentTargets([]);
+          }
+        }}
+        targetLeads={assignmentTargets}
+        employees={leadEmployees}
+        onAssign={(leadIds, employeeId, note) => {
+          assignLeads(leadIds, employeeId, note);
+        }}
       />
     </div>
   );

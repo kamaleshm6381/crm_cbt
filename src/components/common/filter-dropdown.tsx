@@ -94,25 +94,29 @@ export function FilterDropdown<TValue extends string = string>({
           />
         }
       >
-        {icon ?? (
-          <ListFilter
+        <span className="flex min-w-0 items-center gap-2">
+          {icon ?? (
+            <ListFilter
+              className="size-3.5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate">{label}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {selectedCount > 0 ? (
+            <Badge
+              variant="secondary"
+              className="rounded-md bg-primary/10 px-1.5 text-[11px] font-semibold text-primary"
+            >
+              {selectedLabel ?? `${selectedCount} selected`}
+            </Badge>
+          ) : null}
+          <ChevronDown
             className="size-3.5 text-muted-foreground"
             aria-hidden="true"
           />
-        )}
-        <span>{label}</span>
-        {selectedCount > 0 ? (
-          <Badge
-            variant="secondary"
-            className="rounded-md bg-primary/10 px-1.5 text-[11px] font-semibold text-primary"
-          >
-            {selectedLabel ?? `${selectedCount} selected`}
-          </Badge>
-        ) : null}
-        <ChevronDown
-          className="size-3.5 text-muted-foreground"
-          aria-hidden="true"
-        />
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="min-w-52">
         <DropdownMenuGroup>

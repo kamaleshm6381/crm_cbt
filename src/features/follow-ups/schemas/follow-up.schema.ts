@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { FOLLOW_UP_PRIORITIES } from "@/features/leads/types/lead.types";
 import { isPastDate, isPastDateTime } from "@/features/leads/utils/lead-helpers";
-import { FOLLOW_UP_COMPUTED_STATUSES } from "../types/follow-up.types";
+import {
+  FOLLOW_UP_COMPUTED_STATUSES,
+  FOLLOW_UP_DUE_BUCKETS,
+} from "../types/follow-up.types";
 
 const optionalIsoDateSchema = z
   .string()
@@ -73,6 +76,7 @@ export const followUpFilterSchema = z
     dateTo: optionalIsoDateSchema,
     priorities: z.array(z.enum(FOLLOW_UP_PRIORITIES)),
     statuses: z.array(z.enum(FOLLOW_UP_COMPUTED_STATUSES)),
+    dueBuckets: z.array(z.enum(FOLLOW_UP_DUE_BUCKETS)),
   })
   .refine(
     (data) => {

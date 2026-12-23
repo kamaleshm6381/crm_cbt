@@ -1,6 +1,8 @@
 "use client";
 
-import { Download, Plus, Upload } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
+import { Download, Plus, RotateCcw, Upload } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,8 @@ export interface LeadsHeaderProps {
   readonly description?: string;
   readonly eyebrow?: string;
   readonly breadcrumbLabel?: string;
+  readonly restoreHref?: string;
+  readonly deletedCount?: number;
 }
 
 export function LeadsHeader({
@@ -25,6 +29,8 @@ export function LeadsHeader({
   description = "Capture, assign, track calls, schedule follow-ups, and convert business leads.",
   eyebrow = "Sales & Lead Management",
   breadcrumbLabel,
+  restoreHref,
+  deletedCount = 0,
 }: LeadsHeaderProps) {
   return (
     <PageHeader
@@ -43,6 +49,18 @@ export function LeadsHeader({
       ]}
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          {restoreHref ? (
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href={restoreHref as Route} />}
+              className="h-9 gap-1.5 bg-surface shadow-xs"
+            >
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              <span>Restore ({deletedCount})</span>
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"

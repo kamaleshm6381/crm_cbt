@@ -1,78 +1,38 @@
 import {
   AlertTriangle,
-  Ban,
+  Archive,
   Clock,
-  Sparkles,
   UserX,
 } from "lucide-react";
 import { StatCard } from "@/components/common/stat-card";
-
-export type NotInterestedKpiFilterKey =
-  | "all"
-  | "not_interested_only"
-  | "in_future"
-  | "high_priority"
-  | "recent";
+import { ResponsiveGrid } from "@/components/layout/responsive-grid";
 
 export interface NotInterestedKpiGridProps {
   readonly totalNotInterested: number;
-  readonly notInterestedOnlyCount: number;
-  readonly inFutureCount: number;
   readonly highPriorityCount: number;
   readonly recentCount: number;
+  readonly olderCount?: number;
   readonly isLoading?: boolean;
-  readonly activeKpi?: NotInterestedKpiFilterKey;
-  readonly onKpiClick?: (key: NotInterestedKpiFilterKey) => void;
 }
 
 export function NotInterestedKpiGrid({
   totalNotInterested,
-  notInterestedOnlyCount,
-  inFutureCount,
   highPriorityCount,
   recentCount,
+  olderCount,
   isLoading = false,
-  activeKpi = "all",
-  onKpiClick,
 }: NotInterestedKpiGridProps) {
+  const resolvedOlder =
+    olderCount ?? Math.max(0, totalNotInterested - recentCount);
+
   return (
-    <section
-      aria-label="Not interested leads KPI overview"
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
-    >
+    <ResponsiveGrid columns={4} gap="md">
       <StatCard
         label="Total Not Interested"
         value={totalNotInterested.toLocaleString("en-US")}
         icon={<UserX className="size-5" />}
         tone="primary"
-        description="Not interested & in-future leads"
         isLoading={isLoading}
-        isSelected={activeKpi === "all"}
-        onClick={onKpiClick ? () => onKpiClick("all") : undefined}
-      />
-
-      <StatCard
-        label="Not Interested"
-        value={notInterestedOnlyCount.toLocaleString("en-US")}
-        icon={<Ban className="size-5" />}
-        tone="danger"
-        description="Declined or disqualified leads"
-        isLoading={isLoading}
-        isSelected={activeKpi === "not_interested_only"}
-        onClick={
-          onKpiClick ? () => onKpiClick("not_interested_only") : undefined
-        }
-      />
-
-      <StatCard
-        label="In Future"
-        value={inFutureCount.toLocaleString("en-US")}
-        icon={<Sparkles className="size-5" />}
-        tone="default"
-        description="Interested in future outreach"
-        isLoading={isLoading}
-        isSelected={activeKpi === "in_future"}
-        onClick={onKpiClick ? () => onKpiClick("in_future") : undefined}
       />
 
       <StatCard
@@ -80,10 +40,7 @@ export function NotInterestedKpiGrid({
         value={highPriorityCount.toLocaleString("en-US")}
         icon={<AlertTriangle className="size-5" />}
         tone={highPriorityCount > 0 ? "warning" : "default"}
-        description="High or urgent priority prospects"
         isLoading={isLoading}
-        isSelected={activeKpi === "high_priority"}
-        onClick={onKpiClick ? () => onKpiClick("high_priority") : undefined}
       />
 
       <StatCard
@@ -91,11 +48,16 @@ export function NotInterestedKpiGrid({
         value={recentCount.toLocaleString("en-US")}
         icon={<Clock className="size-5" />}
         tone="default"
-        description="Updated in the past 7 days"
         isLoading={isLoading}
-        isSelected={activeKpi === "recent"}
-        onClick={onKpiClick ? () => onKpiClick("recent") : undefined}
       />
-    </section>
+
+      <StatCard
+        label="Older Records"
+        value={resolvedOlder.toLocaleString("en-US")}
+        icon={<Archive className="size-5" />}
+        tone="default"
+        isLoading={isLoading}
+      />
+    </ResponsiveGrid>
   );
 }

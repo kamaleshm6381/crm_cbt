@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,7 @@ import {
   Building2,
   Calendar,
   CalendarClock,
+  CheckCircle2,
   ChevronDown,
   Clock,
   FileText,
@@ -22,6 +23,7 @@ import {
   PhoneCall,
   PhoneOff,
   Receipt,
+  RotateCcw,
   Settings,
   UserCog,
   UserPlus,
@@ -57,8 +59,10 @@ const adminIconMap: Record<AdminNavIconKey, LucideIcon> = {
   "phone-call": PhoneCall,
   "calendar-clock": CalendarClock,
   calendar: Calendar,
+  "check-circle-2": CheckCircle2,
   "user-x": UserX,
   "phone-off": PhoneOff,
+  "rotate-ccw": RotateCcw,
   "building-2": Building2,
   receipt: Receipt,
   "bell-ring": BellRing,
@@ -99,23 +103,85 @@ export function SidebarItem({
   }, [item.children, pathname]);
 
   const [userToggledOpen, setUserToggledOpen] = useState<boolean | null>(null);
-  const isOpen = userToggledOpen !== null ? userToggledOpen : isAnyChildActive;
+  const [isHovered, setIsHovered] = useState(false);
+  const [flyoutOpen, setFlyoutOpen] = useState(false);
+  const [flyoutPinned, setFlyoutPinned] = useState(false);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearHoverTimer, []);
+
+  const openExpandedOnHover = () => {
+    clearHoverTimer();
+    setIsHovered(true);
+  };
+
+  const closeExpandedOnLeave = () => {
+    clearHoverTimer();
+    hoverTimerRef.current = window.setTimeout(() => {
+      setIsHovered(false);
+    }, 100);
+  };
+
+  const openFlyoutOnHover = () => {
+    clearHoverTimer();
+    setFlyoutOpen(true);
+  };
+
+  const closeFlyoutOnLeave = () => {
+    clearHoverTimer();
+    if (flyoutPinned) {
+      return;
+    }
+    hoverTimerRef.current = window.setTimeout(() => {
+      setFlyoutOpen(false);
+    }, 180);
+  };
+
+  const isOpen =
+    isHovered ||
+    (userToggledOpen !== null ? userToggledOpen : isAnyChildActive);
 
   // Expandable parent menu item
   if (hasChildren && item.children) {
     if (collapsed) {
       return (
-        <DropdownMenu>
+        <DropdownMenu
+          modal={false}
+          open={flyoutOpen}
+          onOpenChange={(nextOpen, eventDetails) => {
+            if (!nextOpen && eventDetails.reason === "trigger-press") {
+              setFlyoutPinned(true);
+              setFlyoutOpen(true);
+              return;
+            }
+            if (nextOpen && eventDetails.reason === "trigger-press") {
+              setFlyoutPinned(true);
+            }
+            if (!nextOpen) {
+              setFlyoutPinned(false);
+            }
+            setFlyoutOpen(nextOpen);
+          }}
+        >
           <DropdownMenuTrigger
             render={
               <button
                 type="button"
                 aria-label={item.label}
+                onMouseEnter={openFlyoutOnHover}
+                onMouseLeave={closeFlyoutOnLeave}
                 className={cn(
-                  "group relative flex size-9 w-full items-center justify-center rounded-lg text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isAnyChildActive
-                    ? "bg-accent font-medium text-primary"
-                    : "text-foreground/80 hover:bg-surface-subtle hover:text-foreground",
+                  "group relative mx-auto flex size-10 items-center justify-center rounded-xl text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isAnyChildActive || flyoutOpen
+                    ? "bg-white font-semibold text-[#11142D] shadow-sm"
+                    : "text-white/70 hover:bg-white/10 hover:text-white",
                 )}
               />
             }
@@ -124,9 +190,9 @@ export function SidebarItem({
               aria-hidden="true"
               className={cn(
                 "size-4 shrink-0 transition-colors",
-                isAnyChildActive
-                  ? "text-primary"
-                  : "text-muted-foreground group-hover:text-foreground",
+                isAnyChildActive || flyoutOpen
+                  ? "text-[#11142D]"
+                  : "text-white/70 group-hover:text-white",
               )}
             />
             <span className="sr-only">{item.label}</span>
@@ -134,8 +200,10 @@ export function SidebarItem({
           <DropdownMenuContent
             side="right"
             align="start"
-            sideOffset={12}
-            className="w-56 p-1.5"
+            sideOffset={24}
+            onMouseEnter={openFlyoutOnHover}
+            onMouseLeave={closeFlyoutOnLeave}
+            className="w-56 animate-none p-1.5"
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="px-2 py-1 text-xs font-semibold text-foreground">
@@ -150,7 +218,11 @@ export function SidebarItem({
               return (
                 <DropdownMenuItem
                   key={child.id}
-                  onClick={onNavigate}
+                  onClick={() => {
+                    setFlyoutPinned(false);
+                    setFlyoutOpen(false);
+                    onNavigate?.();
+                  }}
                   className={cn(
                     "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs transition-colors",
                     isChildActive
@@ -180,21 +252,28 @@ export function SidebarItem({
     }
 
     return (
-      <div className="space-y-1">
+      <div
+        className="space-y-1"
+        onMouseEnter={openExpandedOnHover}
+        onMouseLeave={closeExpandedOnLeave}
+      >
         <button
           type="button"
           onClick={() =>
             setUserToggledOpen((prev) => {
+              if (isHovered && prev !== true) {
+                return true;
+              }
               const current = prev !== null ? prev : isAnyChildActive;
               return !current;
             })
           }
           aria-expanded={isOpen}
           className={cn(
-            "group relative flex h-9 w-full items-center justify-between rounded-lg px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring select-none",
+            "group relative flex h-9 w-full items-center justify-between gap-2 rounded-xl px-3 text-sm transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring select-none",
             isAnyChildActive
-              ? "bg-accent/40 font-medium text-foreground"
-              : "font-normal text-foreground/80 hover:bg-surface-subtle hover:text-foreground",
+              ? "bg-white/12 font-semibold text-white"
+              : "font-medium text-white/75 hover:bg-white/10 hover:text-white",
           )}
         >
           <div className="flex min-w-0 items-center gap-3">
@@ -203,8 +282,8 @@ export function SidebarItem({
               className={cn(
                 "size-4 shrink-0 transition-colors",
                 isAnyChildActive
-                  ? "text-primary"
-                  : "text-muted-foreground group-hover:text-foreground",
+                  ? "text-[#A79BFF]"
+                  : "text-white/65 group-hover:text-white",
               )}
             />
             <span className="truncate">{item.label}</span>
@@ -212,8 +291,8 @@ export function SidebarItem({
           <ChevronDown
             aria-hidden="true"
             className={cn(
-              "size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-in-out",
-              isOpen && "rotate-180 text-foreground",
+              "size-3.5 shrink-0 text-white/55 transition-transform duration-200 ease-in-out",
+              isOpen && "rotate-180 text-white",
             )}
           />
         </button>
@@ -228,7 +307,7 @@ export function SidebarItem({
           )}
         >
           <div className="overflow-hidden">
-            <div className="ml-3.5 mt-0.5 space-y-0.5 border-l border-border/80 pl-2.5">
+            <div className="mt-0.5 ml-5 space-y-0.5 border-l border-white/15 pl-2.5">
               {item.children.map((child) => {
                 const isChildActive = isAdminNavItemActive(child, pathname);
                 const ChildIcon = adminIconMap[child.icon];
@@ -240,10 +319,10 @@ export function SidebarItem({
                     onClick={onNavigate}
                     aria-current={isChildActive ? "page" : undefined}
                     className={cn(
-                      "group relative flex h-8 items-center gap-2.5 rounded-md px-2 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "group relative flex h-7.5 items-center gap-2.5 rounded-lg px-2.5 text-xs transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isChildActive
-                        ? "bg-accent font-medium text-primary shadow-xs"
-                        : "font-normal text-muted-foreground hover:bg-surface-subtle hover:text-foreground",
+                        ? "bg-white font-semibold text-[#11142D] shadow-sm"
+                        : "font-normal text-white/70 hover:bg-white/10 hover:text-white",
                     )}
                   >
                     <ChildIcon
@@ -251,8 +330,8 @@ export function SidebarItem({
                       className={cn(
                         "size-3.5 shrink-0 transition-colors",
                         isChildActive
-                          ? "text-primary"
-                          : "text-muted-foreground group-hover:text-foreground",
+                          ? "text-[#6C5DD3]"
+                          : "text-white/55 group-hover:text-white",
                       )}
                     />
                     <span className="truncate">{child.label}</span>
@@ -273,11 +352,11 @@ export function SidebarItem({
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "group relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        collapsed && "justify-center px-0",
+        "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-sm transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        collapsed && "mx-auto size-10 justify-center rounded-xl px-0",
         isActive
-          ? "bg-accent font-medium text-primary"
-          : "font-normal text-foreground/80 hover:bg-surface-subtle hover:text-foreground",
+          ? "bg-white font-semibold text-[#11142D] shadow-sm"
+          : "font-medium text-white/75 hover:bg-white/10 hover:text-white",
       )}
     >
       <Icon
@@ -285,8 +364,8 @@ export function SidebarItem({
         className={cn(
           "size-4 shrink-0 transition-colors",
           isActive
-            ? "text-primary"
-            : "text-muted-foreground group-hover:text-foreground",
+            ? "text-[#6C5DD3]"
+            : "text-white/65 group-hover:text-white",
         )}
       />
       {collapsed ? (

@@ -235,6 +235,7 @@ export function enrichFollowUps(
 export function filterEnrichedFollowUps(
   rows: readonly FollowUpEnrichedRow[],
   filters: FollowUpFilterState,
+  todayDateStr: string = SSR_DEFAULT_LOCAL_CLOCK.dateStr,
 ): readonly FollowUpEnrichedRow[] {
   const query = filters.search.trim().toLowerCase();
 
@@ -274,6 +275,24 @@ export function filterEnrichedFollowUps(
       !filters.statuses.includes(row.computedStatus)
     ) {
       return false;
+    }
+
+    if (filters.dueBuckets.length > 0) {
+      const matchesBucket = filters.dueBuckets.some((bucket) => {
+        switch (bucket) {
+          case "due_today":
+            return row.followUp.followUpDate === todayDateStr;
+          case "overdue":
+            return row.computedStatus === "OVERDUE";
+          case "upcoming":
+            return row.followUp.followUpDate > todayDateStr;
+          case "pending":
+            return row.computedStatus === "PENDING";
+        }
+      });
+      if (!matchesBucket) {
+        return false;
+      }
     }
 
     if (filters.dateFrom && row.followUp.followUpDate < filters.dateFrom) {

@@ -15,6 +15,7 @@ import type {
   LeadFollowUpRecord,
   LeadFollowUpStatus,
   LeadManagementPriority,
+  LeadMeetingMode,
   LeadMeetingRecord,
   LeadMeetingStatus,
   LeadRecord,
@@ -34,7 +35,7 @@ export const LEAD_STATUS_TONE_MAP: Record<LeadStatus, StatusTone> = {
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   NEW: "New Lead (Ready to Call)",
   NOT_INTERESTED: "Not Interested",
-  IN_FUTURE: "In Future",
+  IN_FUTURE: "Future Lead",
   FOLLOW_UP: "Follow-up Scheduled",
   MEETING_SCHEDULED: "Meeting Scheduled / Reschedule",
   CONVERTED: "Converted",
@@ -54,7 +55,7 @@ export const CALL_OUTCOME_TONE_MAP: Record<CallOutcome, StatusTone> = {
 export const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
   NEW: "New Lead (Pending Call)",
   NOT_INTERESTED: "Not Interested",
-  IN_FUTURE: "In Future (Future Prospect)",
+  IN_FUTURE: "Future Lead",
   FOLLOW_UP: "Follow-up / Reschedule",
   MEETING_SCHEDULED: "Meeting Scheduled / Reschedule",
   CONVERTED: "Converted",
@@ -64,15 +65,27 @@ export const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
 export const LEAD_ACTION_STATUS_OPTIONS: readonly SelectOption[] = [
   { label: "Follow-up", value: "FOLLOW_UP" },
   { label: "Meeting Scheduled", value: "MEETING_SCHEDULED" },
+  { label: "Future Lead", value: "IN_FUTURE" },
   { label: "Not Interested", value: "NOT_INTERESTED" },
   { label: "Invalid Leads (Wrong Number)", value: "WRONG_NUMBER" },
   { label: "Converted", value: "CONVERTED" },
 ];
 
+export const LEAD_MEETING_MODE_LABELS: Record<LeadMeetingMode, string> = {
+  IN_PERSON: "In-Person Visit (Direct Meet)",
+  ONLINE: "Virtual Meeting (Online Meet)",
+};
+
+export const LEAD_MEETING_MODE_SHORT_LABELS: Record<LeadMeetingMode, string> = {
+  IN_PERSON: "In-Person",
+  ONLINE: "Online Meet",
+};
+
 export function getInitialActionStatus(status: LeadStatus): LeadActionStatus {
   if (
     status === "FOLLOW_UP" ||
     status === "MEETING_SCHEDULED" ||
+    status === "IN_FUTURE" ||
     status === "NOT_INTERESTED" ||
     status === "WRONG_NUMBER" ||
     status === "CONVERTED"
@@ -80,6 +93,20 @@ export function getInitialActionStatus(status: LeadStatus): LeadActionStatus {
     return status;
   }
   return "FOLLOW_UP";
+}
+
+export function addFutureMonthsIso(
+  months: number,
+  baseDate: string = getLocalDateInputValue(),
+): string {
+  const parsed = parseISO(baseDate);
+  const start = isValid(parsed) ? parsed : new Date();
+  const next = new Date(
+    start.getFullYear(),
+    start.getMonth() + months,
+    start.getDate(),
+  );
+  return getLocalDateInputValue(next);
 }
 
 export const FOLLOW_UP_STATUS_TONE_MAP: Record<LeadFollowUpStatus, StatusTone> =
@@ -306,11 +333,32 @@ export function getRelevantScheduleForLead(
 ): {
   readonly kind: "FOLLOW_UP" | "MEETING";
   readonly dateTime: string;
+  readonly meetingMode?: LeadMeetingMode;
 } | null {
   if (lead.status === "MEETING_SCHEDULED") {
+    const activeMeetings = meetings
+      .filter(
+        (item) =>
+          item.leadId === lead.id &&
+          (item.status === "SCHEDULED" || item.status === "RESCHEDULED"),
+      )
+      .sort((a, b) =>
+        `${a.meetingDate}T${a.meetingTime}`.localeCompare(
+          `${b.meetingDate}T${b.meetingTime}`,
+        ),
+      );
+    const nextMeeting = activeMeetings[0];
     const dateTime =
-      getUpcomingMeetingIso(meetings, lead.id) ?? lead.nextMeetingAt;
-    return dateTime ? { kind: "MEETING", dateTime } : null;
+      (nextMeeting
+        ? `${nextMeeting.meetingDate}T${nextMeeting.meetingTime}:00`
+        : undefined) ?? lead.nextMeetingAt;
+    return dateTime
+      ? {
+          kind: "MEETING",
+          dateTime,
+          meetingMode: nextMeeting?.meetingMode,
+        }
+      : null;
   }
 
   if (lead.status === "FOLLOW_UP") {

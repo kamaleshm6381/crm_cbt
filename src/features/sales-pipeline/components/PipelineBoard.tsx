@@ -24,6 +24,9 @@ export interface PipelineBoardProps {
   ) => void;
   readonly onViewDetails: (opportunity: PipelineEnrichedOpportunity) => void;
   readonly onEditDealValue: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onLogCall: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onChangeStatus: (opportunity: PipelineEnrichedOpportunity) => void;
+  readonly onAssignEmployee: (opportunity: PipelineEnrichedOpportunity) => void;
 }
 
 export function PipelineBoard({
@@ -32,6 +35,9 @@ export function PipelineBoard({
   onRequestStageConfirmation,
   onViewDetails,
   onEditDealValue,
+  onLogCall,
+  onChangeStatus,
+  onAssignEmployee,
 }: PipelineBoardProps) {
   const [draggingLeadId, setDraggingLeadId] = useState<string | null>(null);
   const [hoverStage, setHoverStage] = useState<SalesPipelineStage | null>(null);
@@ -203,8 +209,10 @@ export function PipelineBoard({
                 onCardDragStart={handleCardDragStart}
                 onCardDragEnd={handleCardDragEnd}
                 onViewDetails={onViewDetails}
-                onChangeStage={(item) => onRequestStageConfirmation(item, null)}
                 onEditDealValue={onEditDealValue}
+                onLogCall={onLogCall}
+                onChangeStatus={onChangeStatus}
+                onAssignEmployee={onAssignEmployee}
               />
             );
           })}

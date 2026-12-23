@@ -14,6 +14,8 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { CallActivityDialog } from "@/features/leads/components/CallActivityDialog";
 import { ChangeStatusDialog } from "@/features/leads/components/ChangeStatusDialog";
+import { LeadAssignmentDialog } from "@/features/leads/components/LeadAssignmentDialog";
+import { LeadFormDialog } from "@/features/leads/components/LeadFormDialog";
 import type { LeadRecord } from "@/features/leads/types/lead.types";
 import { downloadCsvFile } from "@/lib/csv";
 import { cn } from "@/lib/utils";
@@ -35,15 +37,19 @@ export interface CallHistoryViewProps {
   readonly title?: string;
   readonly eyebrow?: string;
   readonly breadcrumbLabel?: string;
+  readonly onlyNewLeads?: boolean;
 }
 
 export function CallHistoryView({
   title = "Call Management",
   eyebrow = "Sales & Lead Management",
   breadcrumbLabel,
+  onlyNewLeads = false,
 }: CallHistoryViewProps = {}) {
   const {
     enrichedCalls,
+    callLogRows,
+    newLeadsCount,
     employees,
     leadEmployees,
     leads,
@@ -54,26 +60,48 @@ export function CallHistoryView({
     timeline,
     referenceDate,
     isLoading,
+    updateLead,
+    assignLeads,
     logCallActivity,
     changeLeadStatus,
-  } = useCallHistory();
+  } = useCallHistory({ onlyNewLeads });
 
   const [callDialogLead, setCallDialogLead] = useState<LeadRecord | null>(null);
   const [isCallDialogOpen, setIsCallDialogOpen] = useState(false);
   const [statusDialogLead, setStatusDialogLead] = useState<LeadRecord | null>(
     null,
   );
+  const [editingLead, setEditingLead] = useState<LeadRecord | null>(null);
+  const [assignmentTargets, setAssignmentTargets] = useState<
+    readonly LeadRecord[]
+  >([]);
+
+  const resolveLeadForRow = (row: CallHistoryEnrichedRow): LeadRecord | null =>
+    row.lead ?? leads.find((l) => l.id === row.call.leadId) ?? null;
 
   const handleLogCallForRow = (row: CallHistoryEnrichedRow) => {
-    const lead = row.lead ?? leads.find((l) => l.id === row.call.leadId) ?? null;
-    setCallDialogLead(lead);
+    setCallDialogLead(resolveLeadForRow(row));
     setIsCallDialogOpen(true);
   };
 
+  const handleEditLeadForRow = (row: CallHistoryEnrichedRow) => {
+    const lead = resolveLeadForRow(row);
+    if (lead) {
+      setEditingLead(lead);
+    }
+  };
+
   const handleChangeStatusForRow = (row: CallHistoryEnrichedRow) => {
-    const lead = row.lead ?? leads.find((l) => l.id === row.call.leadId) ?? null;
+    const lead = resolveLeadForRow(row);
     if (lead) {
       setStatusDialogLead(lead);
+    }
+  };
+
+  const handleAssignEmployeeForRow = (row: CallHistoryEnrichedRow) => {
+    const lead = resolveLeadForRow(row);
+    if (lead) {
+      setAssignmentTargets([lead]);
     }
   };
 
@@ -89,11 +117,23 @@ export function CallHistoryView({
     resetFilters,
   } = useCallFilters(enrichedCalls);
 
+  const analyticsSource = onlyNewLeads ? callLogRows : enrichedCalls;
+
   const analytics = useCallAnalytics({
-    enrichedCalls,
+    enrichedCalls: analyticsSource,
     employees,
     referenceDate,
   });
+
+  const queueLeads = useMemo(
+    () =>
+      onlyNewLeads
+        ? enrichedCalls
+            .map((row) => row.lead)
+            .filter((lead): lead is LeadRecord => lead !== null)
+        : leads,
+    [enrichedCalls, leads, onlyNewLeads],
+  );
 
   const searchParams = useSearchParams();
   const paramCallId = searchParams.get("callId");
@@ -113,9 +153,11 @@ export function CallHistoryView({
   const selectedCallRow = useMemo(
     () =>
       selectedCallId
-        ? (enrichedCalls.find((item) => item.call.id === selectedCallId) ?? null)
+        ? (enrichedCalls.find((item) => item.call.id === selectedCallId) ??
+            analyticsSource.find((item) => item.call.id === selectedCallId) ??
+            null)
         : null,
-    [enrichedCalls, selectedCallId],
+    [analyticsSource, enrichedCalls, selectedCallId],
   );
 
   const handleExportCsv = () => {
@@ -135,7 +177,7 @@ export function CallHistoryView({
   }> = [
       {
         id: "logs",
-        label: "Call Queue & Logs",
+        label: onlyNewLeads ? "New Lead Queue" : "Call Queue & Logs",
         icon: ListFilter,
         badge: filteredRows.length,
       },
@@ -160,7 +202,9 @@ export function CallHistoryView({
         title={title}
         badge={
           <StatusBadge tone="info" size="sm">
-            {overviewStats.totalCalls} Calls
+            {onlyNewLeads
+              ? `${newLeadsCount} New Leads`
+              : `${overviewStats.totalCalls} Calls`}
           </StatusBadge>
         }
         description="Track every logged call across all outcomes alongside uncalled new leads, manage outbound queues, and review rep call performance."
@@ -252,6 +296,7 @@ export function CallHistoryView({
             validationError={validationError}
             hasActiveFilters={hasActiveFilters}
             hasPendingChanges={hasPendingChanges}
+            onlyNewLeads={onlyNewLeads}
             onSearchChange={setSearch}
             onDraftChange={updateDraft}
             onApplyFilters={() => {
@@ -264,9 +309,12 @@ export function CallHistoryView({
             rows={filteredRows}
             isLoading={isLoading}
             hasActiveFilters={hasActiveFilters}
+            onlyNewLeads={onlyNewLeads}
             onViewDetails={(row) => setSelectedCallId(row.call.id)}
+            onEditLead={handleEditLeadForRow}
             onLogCall={handleLogCallForRow}
             onChangeStatus={handleChangeStatusForRow}
+            onAssignEmployee={handleAssignEmployeeForRow}
             onResetFilters={resetFilters}
           />
         </div>
@@ -287,7 +335,7 @@ export function CallHistoryView({
       {activeTab === "employees" ? (
         <EmployeeCallPerformance
           stats={employeeCallStats}
-          enrichedCalls={enrichedCalls}
+          enrichedCalls={analyticsSource}
           onInspectCall={(row) => setSelectedCallId(row.call.id)}
         />
       ) : null}
@@ -300,10 +348,13 @@ export function CallHistoryView({
           }
         }}
         row={selectedCallRow}
-        allEnrichedCalls={enrichedCalls}
+        allEnrichedCalls={analyticsSource}
         timeline={timeline}
         onSelectCall={setSelectedCallId}
+        onEditLead={handleEditLeadForRow}
         onLogCall={handleLogCallForRow}
+        onChangeStatus={handleChangeStatusForRow}
+        onAssignEmployee={handleAssignEmployeeForRow}
       />
 
       <CallActivityDialog
@@ -315,10 +366,13 @@ export function CallHistoryView({
           }
         }}
         lead={callDialogLead}
-        allLeads={leads}
+        allLeads={queueLeads}
         employees={leadEmployees}
         onSubmit={(values) => {
           logCallActivity(values);
+          if (onlyNewLeads) {
+            setSelectedCallId(null);
+          }
         }}
       />
 
@@ -334,9 +388,45 @@ export function CallHistoryView({
         meetings={meetings}
         onSubmit={(values) => {
           changeLeadStatus(values);
-          if (values.status === "FOLLOW_UP" || values.status === "MEETING_SCHEDULED" || values.status === "NOT_INTERESTED") {
+          if (
+            onlyNewLeads ||
+            values.status === "FOLLOW_UP" ||
+            values.status === "MEETING_SCHEDULED" ||
+            values.status === "NOT_INTERESTED"
+          ) {
             setSelectedCallId(null);
           }
+        }}
+      />
+
+      <LeadFormDialog
+        open={editingLead !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditingLead(null);
+          }
+        }}
+        lead={editingLead}
+        existingLeads={leads}
+        employees={leadEmployees}
+        onSubmit={(values) => {
+          if (editingLead) {
+            updateLead(editingLead.id, values);
+          }
+        }}
+      />
+
+      <LeadAssignmentDialog
+        open={assignmentTargets.length > 0}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAssignmentTargets([]);
+          }
+        }}
+        targetLeads={assignmentTargets}
+        employees={leadEmployees}
+        onAssign={(leadIds, employeeId, note) => {
+          assignLeads(leadIds, employeeId, note);
         }}
       />
     </div>
