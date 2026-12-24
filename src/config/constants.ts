@@ -2,7 +2,7 @@ export const QUERY_STALE_TIME_MS = 1000 * 60 * 2;
 export const QUERY_GC_TIME_MS = 1000 * 60 * 10;
 
 export const DEFAULT_PAGE_SIZE = 10;
-export const PAGE_SIZE_OPTIONS = [10, 20, 50, 100] as const;
+export const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
 export const LEAD_STATUSES = [
   "new",

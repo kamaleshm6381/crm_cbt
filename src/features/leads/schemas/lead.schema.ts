@@ -72,11 +72,7 @@ export const leadManagementFormSchema = z.object({
   websiteUrl: optionalUrlSchema,
   instagramUrl: optionalUrlSchema,
   source: z.enum(LEAD_MANAGEMENT_SOURCES),
-  requiredService: z
-    .string()
-    .trim()
-    .min(2, "Specify the required service")
-    .max(120),
+  requiredService: z.string().trim().max(120),
   priority: z.enum(LEAD_MANAGEMENT_PRIORITIES),
   description: z.string().trim().max(500, "Notes must be 500 characters or fewer"),
   assignedEmployeeId: z.string().trim(),

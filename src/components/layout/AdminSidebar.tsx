@@ -6,11 +6,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   adminBrand,
-  adminNavSections,
   adminProfilePlaceholder,
+  getVisibleAdminNavSections,
   isAdminNavItemActive,
   type AdminUserSummary,
 } from "@/config/admin-navigation";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { SidebarItem } from "./SidebarItem";
 import { UserProfile } from "./UserProfile";
@@ -20,22 +21,23 @@ export function AdminBrand({ collapsed = false }: { readonly collapsed?: boolean
     <Link
       href={"/admin" as Route}
       className={cn(
-        "flex h-14 shrink-0 items-center gap-3 border-b border-white/10 px-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex h-16 shrink-0 items-center gap-3 border-b border-white/10 px-4 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
         collapsed && "justify-center px-0",
       )}
     >
-      <div
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6C5DD3] to-[#8F7FF8] text-xs font-bold tracking-tight text-white shadow-[0_6px_18px_rgba(108,93,211,0.45)]"
-      >
-        CB
+      <div className="flex h-9 shrink-0 items-center justify-center rounded-md bg-white px-2 py-1 shadow-sm">
+        <img
+          src="/Screw CRM Logo.png"
+          alt="Screw CRM Logo"
+          className="h-7 w-auto max-w-[110px] object-contain"
+        />
       </div>
       {!collapsed ? (
         <div className="min-w-0 leading-tight">
           <span className="block truncate font-heading text-sm font-bold tracking-wide text-white">
             {adminBrand.name}
           </span>
-          <span className="block truncate text-[11px] font-medium text-white/60">
+          <span className="block truncate text-[10px] font-medium text-white/60">
             {adminBrand.tagline}
           </span>
         </div>
@@ -54,16 +56,18 @@ function AdminNavListContent({
   onNavigate,
 }: AdminNavListProps) {
   const pathname = usePathname();
+  const { session } = useAuth();
+  const visibleSections = getVisibleAdminNavSections(session?.role);
 
   return (
     <nav
-      aria-label="Admin navigation"
+      aria-label="Workspace navigation"
       className={cn(
         "no-scrollbar flex-1 overflow-y-auto px-3",
         collapsed ? "space-y-4 px-2.5 py-4" : "space-y-3.5 py-3",
       )}
     >
-      {adminNavSections.map((section, index) => (
+      {visibleSections.map((section, index) => (
         <div
           key={section.id}
           className={cn(collapsed ? "space-y-2.5" : "space-y-1.5")}
@@ -98,7 +102,7 @@ export function AdminNavList(props: AdminNavListProps) {
     <Suspense
       fallback={
         <nav
-          aria-label="Admin navigation"
+          aria-label="Workspace navigation"
           className="no-scrollbar flex-1 space-y-3.5 overflow-y-auto px-3 py-3"
         />
       }
@@ -133,7 +137,11 @@ export function AdminSidebar({
       <AdminBrand collapsed={collapsed} />
       <AdminNavList collapsed={collapsed} />
       <UserProfile user={user} collapsed={collapsed} onLogout={onLogout} />
+      {!collapsed ? (
+        <div className="border-t border-white/10 px-3 py-2 text-center text-[10px] text-white/45">
+          Designed &amp; Developed by Code Blaza Technology
+        </div>
+      ) : null}
     </aside>
   );
 }
-

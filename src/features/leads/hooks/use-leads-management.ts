@@ -54,8 +54,18 @@ import {
   matchesLeadDatePreset,
 } from "../utils/lead-helpers";
 
+import { getActiveSession } from "@/features/auth/services/auth.service";
+import { SEED_APPROVAL_REQUESTS } from "@/data/seed-v3";
+import {
+  buildV3LeadsWorkspaceSeed,
+  ensureCrmV3Bootstrapped,
+} from "@/lib/storage/bootstrap";
+import { CRM_V3_STORAGE_KEYS } from "@/lib/storage/keys";
+import { readStorageJson, writeStorageJson } from "@/lib/storage/repository";
+import type { ApprovalRequestRecord } from "@/types/v3";
+
 export const leadsKeys = createQueryKeys("leads");
-export const LEADS_LOCAL_STORAGE_KEY = "code_baza_crm_leads_workspace_v1";
+export const LEADS_LOCAL_STORAGE_KEY = CRM_V3_STORAGE_KEYS.leads;
 export const DELETED_LEAD_RETENTION_DAYS = 7;
 const DELETED_LEAD_RETENTION_MS =
   DELETED_LEAD_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -95,15 +105,8 @@ function mergeUniqueById<T extends { readonly id: string }>(
 }
 
 function getInitialStoreData(): LeadManagementStoreData {
-  return {
-    leads: leadManagementLeads,
-    employees: leadManagementEmployees,
-    calls: leadManagementCallActivities,
-    followUps: leadManagementFollowUps,
-    meetings: leadManagementMeetings,
-    timeline: leadManagementTimelineEvents,
-    deletedLeads: [],
-  };
+  ensureCrmV3Bootstrapped();
+  return buildV3LeadsWorkspaceSeed();
 }
 
 function isValidStoreData(value: unknown): value is LeadManagementStoreData {
@@ -396,7 +399,15 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
         return false;
       }
 
-      if (!matchesLeadDatePreset(lead.createdAt, filters.datePreset, refDate)) {
+      if (
+        !matchesLeadDatePreset(
+          lead.createdAt,
+          filters.datePreset,
+          refDate,
+          filters.customFrom,
+          filters.customTo,
+        )
+      ) {
         return false;
       }
 
@@ -489,11 +500,14 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           instagramUrl: values.instagramUrl || undefined,
           source: values.source,
           discoveredBusinessId: metadata?.discoveredBusinessId || undefined,
-          requiredService: values.requiredService,
+          requiredService: values.requiredService?.trim() || "General Inquiry",
           priority: values.priority,
           description: values.description || undefined,
-          status: "NEW",
+          status: values.assignedEmployeeId ? "ASSIGNED" : "NEW",
           assignedEmployeeId: values.assignedEmployeeId || undefined,
+          createdBy: getActiveSession()?.employeeId ?? "emp-4",
+          assignedTo: values.assignedEmployeeId || undefined,
+          followUpOwnerId: values.assignedEmployeeId || undefined,
           lastActivityAt: nowIso,
           createdAt: nowIso,
           updatedAt: nowIso,
@@ -706,15 +720,25 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
   );
 
   const assignLeads = useCallback(
-    (leadIds: readonly string[], employeeId: string, note?: string) => {
+    (
+      leadIds: readonly string[],
+      employeeId: string,
+      note?: string,
+      supportingEmployeeIds?: readonly string[],
+    ) => {
       if (leadIds.length === 0) {
         return;
       }
       const nowIso = new Date().toISOString();
       const targetSet = new Set(leadIds);
       const currentEmployees = getCurrentEmployees();
+      const activeSess = getActiveSession();
       const assigneeName =
         getEmployeeById(currentEmployees, employeeId)?.name ?? "Employee";
+      const allSelectedIds =
+        supportingEmployeeIds && supportingEmployeeIds.length > 0
+          ? Array.from(new Set([employeeId, ...supportingEmployeeIds]))
+          : [employeeId];
 
       updateStore((prev) => {
         const assignee = getEmployeeById(getCurrentEmployees(), employeeId);
@@ -722,9 +746,12 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           id: `TL-${Date.now()}-assign-${index}`,
           leadId,
           type: "assignment_changed",
-          title: `Assigned to ${assignee?.name ?? "Employee"}`,
-          description: note?.trim() || "Updated lead ownership.",
-          actorName: "Aarav Mehta",
+          title:
+            allSelectedIds.length > 1
+              ? `Assigned to ${assignee?.name ?? "Employee"} (+${allSelectedIds.length - 1} staff)`
+              : `Assigned to ${assignee?.name ?? "Employee"}`,
+          description: note?.trim() || "Updated lead staff assignment.",
+          actorName: activeSess?.fullName ?? "Sales Manager",
           timestamp: nowIso,
         }));
 
@@ -733,11 +760,30 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
           leads: prev.leads.map((lead) =>
             targetSet.has(lead.id)
               ? {
-                ...lead,
-                assignedEmployeeId: employeeId,
-                lastActivityAt: nowIso,
-                updatedAt: nowIso,
-              }
+                  ...lead,
+                  assignedEmployeeId: employeeId,
+                  assignedTo: employeeId,
+                  followUpOwnerId: employeeId,
+                  assignedBy: activeSess?.employeeId ?? lead.assignedBy,
+                  supportingEmployeeIds: allSelectedIds,
+                  status: lead.status === "NEW" ? ("ASSIGNED" as const) : lead.status,
+                  assignmentHistory: [
+                    ...(lead.assignmentHistory ?? []),
+                    {
+                      id: `ASG-${Date.now()}-${lead.id}`,
+                      leadId: lead.id,
+                      previousAssigneeId: lead.assignedEmployeeId,
+                      newAssigneeId: employeeId,
+                      assignedById: activeSess?.employeeId ?? "emp-2",
+                      assignedByName: activeSess?.fullName ?? "Sales Manager",
+                      roleType: "PRIMARY" as const,
+                      reason: note?.trim() || "Staff assignment updated",
+                      timestamp: nowIso,
+                    },
+                  ],
+                  lastActivityAt: nowIso,
+                  updatedAt: nowIso,
+                }
               : lead,
           ),
           timeline: [...events, ...prev.timeline],
@@ -745,8 +791,8 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
       });
 
       notifyCrm({
-        title: "Lead Ownership Assigned",
-        message: `Assigned ${leadIds.length} lead${leadIds.length === 1 ? "" : "s"} to ${assigneeName}.`,
+        title: "Staff Assigned",
+        message: `Assigned ${leadIds.length} lead${leadIds.length === 1 ? "" : "s"} to ${assigneeName}${allSelectedIds.length > 1 ? ` (+${allSelectedIds.length - 1} supporting staff)` : ""}.`,
         tone: "info",
         category: "lead_crud",
       });
@@ -1864,6 +1910,43 @@ export function useLeadsManagement(options?: UseLeadsManagementOptions) {
               : values.status === "IN_FUTURE" && values.futureContactDate
                 ? ` · Re-contact ${values.futureContactDate}${values.futurePeriodLabel ? ` (${values.futurePeriodLabel})` : ""}`
                 : "";
+        if (
+          values.status === "CONVERSION_REQUESTED" ||
+          values.status === "LOST_REQUESTED"
+        ) {
+          const activeSess = getActiveSession();
+          const existingApprovals = readStorageJson<
+            readonly ApprovalRequestRecord[]
+          >(CRM_V3_STORAGE_KEYS.approvals, SEED_APPROVAL_REQUESTS).data;
+          const reqType =
+            values.status === "CONVERSION_REQUESTED"
+              ? ("CONVERSION_REQUEST" as const)
+              : ("LOST_REQUEST" as const);
+          const approvalRec: ApprovalRequestRecord = {
+            id: `APR-${Date.now()}`,
+            type: reqType,
+            leadId: targetLeadSnapshot.id,
+            customerName: targetLeadSnapshot.businessName,
+            requestedById: activeSess?.employeeId ?? "emp-9",
+            requestedByName: activeSess?.fullName ?? "Telecaller",
+            assignedEmployeeId: targetLeadSnapshot.assignedEmployeeId,
+            title:
+              reqType === "CONVERSION_REQUEST"
+                ? `Conversion Request — ${targetLeadSnapshot.businessName}`
+                : `Lost Lead Request — ${targetLeadSnapshot.businessName}`,
+            details:
+              values.notes?.trim() ||
+              `Submitted by ${activeSess?.fullName ?? "Telecaller"} for Sales Manager review.`,
+            status: "PENDING",
+            submittedAt: nowIso,
+            updatedAt: nowIso,
+          };
+          writeStorageJson(CRM_V3_STORAGE_KEYS.approvals, [
+            approvalRec,
+            ...existingApprovals,
+          ]);
+        }
+
         notifyCrm({
           title: options?.cancelExistingMeetings
             ? `Meeting Cancelled · ${targetLeadSnapshot.businessName}`

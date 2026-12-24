@@ -54,10 +54,10 @@ export interface LeadsTableProps {
   readonly onRowSelectionChange: (next: RowSelectionState) => void;
   readonly isLoading?: boolean;
   readonly onViewDetails: (lead: LeadRecord) => void;
-  readonly onEditLead: (lead: LeadRecord) => void;
-  readonly onAssignLead: (lead: LeadRecord) => void;
+  readonly onEditLead?: (lead: LeadRecord) => void;
+  readonly onAssignLead?: (lead: LeadRecord) => void;
   readonly onLogCall?: (lead: LeadRecord) => void;
-  readonly onChangeStatus: (lead: LeadRecord) => void;
+  readonly onChangeStatus?: (lead: LeadRecord) => void;
   readonly statusActionLabel?: string;
   readonly clientByLeadId?: ReadonlyMap<string, LinkedClientSummary>;
   readonly onAddQuotationToClient?: (lead: LeadRecord) => void;
@@ -374,7 +374,7 @@ export function LeadsTable({
       enableSorting
       enablePagination
       initialPageSize={10}
-      pageSizeOptions={[10, 20, 50]}
+      pageSizeOptions={[10, 25, 50]}
       enableRowSelection
       rowSelection={rowSelection}
       onRowSelectionChange={onRowSelectionChange}
@@ -384,7 +384,7 @@ export function LeadsTable({
         <ActionDropdown
           label={`${lead.id} Actions`}
           onView={() => onViewDetails(lead)}
-          onEdit={() => onEditLead(lead)}
+          onEdit={onEditLead ? () => onEditLead(lead) : undefined}
           onDelete={onDeleteLead ? () => onDeleteLead(lead) : undefined}
           deleteLabel="Delete Lead"
           actions={[
@@ -398,18 +398,26 @@ export function LeadsTable({
                   },
                 ]
               : []),
-            {
-              id: "change-status",
-              label: statusActionLabel,
-              icon: <RefreshCw className="size-4" />,
-              onClick: () => onChangeStatus(lead),
-            },
-            {
-              id: "assign",
-              label: "Assign Employee",
-              icon: <UserCheck className="size-4" />,
-              onClick: () => onAssignLead(lead),
-            },
+            ...(onChangeStatus
+              ? [
+                  {
+                    id: "change-status",
+                    label: statusActionLabel,
+                    icon: <RefreshCw className="size-4" />,
+                    onClick: () => onChangeStatus(lead),
+                  },
+                ]
+              : []),
+            ...(onAssignLead
+              ? [
+                  {
+                    id: "assign",
+                    label: "Assign Employee",
+                    icon: <UserCheck className="size-4" />,
+                    onClick: () => onAssignLead(lead),
+                  },
+                ]
+              : []),
           ]}
         />
       )}

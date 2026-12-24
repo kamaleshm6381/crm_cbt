@@ -1,12 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, MapPin, Phone, UserCheck } from "lucide-react";
-import { useForm, useWatch } from "react-hook-form";
 import { SearchInput } from "@/components/common/search-input";
 import { StatusBadge } from "@/components/common/status-badge";
-import { FormTextarea } from "@/components/forms";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,11 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import {
-  leadAssignmentSchema,
-  type LeadAssignmentFormValues,
-} from "../schemas/lead.schema";
 import type { LeadEmployee, LeadRecord } from "../types/lead.types";
 import { getEmployeeById } from "../utils/lead-helpers";
 
@@ -34,6 +29,7 @@ export interface LeadAssignmentDialogProps {
     leadIds: readonly string[],
     employeeId: string,
     note?: string,
+    supportingEmployeeIds?: readonly string[],
   ) => void;
 }
 
@@ -45,6 +41,7 @@ interface AssignmentFormContentProps {
     leadIds: readonly string[],
     employeeId: string,
     note?: string,
+    supportingEmployeeIds?: readonly string[],
   ) => void;
 }
 
@@ -60,22 +57,30 @@ function AssignmentFormContent({
     : undefined;
 
   const [empSearch, setEmpSearch] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    if (!singleLead) return [];
+    const initial = new Set<string>();
+    if (singleLead.assignedEmployeeId) initial.add(singleLead.assignedEmployeeId);
+    for (const sid of singleLead.supportingEmployeeIds ?? []) {
+      initial.add(sid);
+    }
+    return Array.from(initial);
+  });
+  const [note, setNote] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const assignableEmployees = useMemo(
     () =>
       employees.filter(
         (emp) =>
-          emp.active !== false ||
-          emp.id === singleLead?.assignedEmployeeId,
+          emp.active !== false || emp.id === singleLead?.assignedEmployeeId,
       ),
     [employees, singleLead?.assignedEmployeeId],
   );
 
   const visibleEmployees = useMemo(() => {
     const q = empSearch.trim().toLowerCase();
-    if (!q) {
-      return assignableEmployees;
-    }
+    if (!q) return assignableEmployees;
     return assignableEmployees.filter((emp) =>
       [emp.name, emp.role, emp.territory, emp.phone]
         .join(" ")
@@ -84,35 +89,33 @@ function AssignmentFormContent({
     );
   }, [assignableEmployees, empSearch]);
 
-  const form = useForm<LeadAssignmentFormValues>({
-    resolver: zodResolver(leadAssignmentSchema),
-    defaultValues: {
-      employeeId: singleLead?.assignedEmployeeId ?? "",
-      note: "",
-    },
-  });
+  function toggleEmployee(empId: string) {
+    setErrorMsg(null);
+    setSelectedIds((prev) =>
+      prev.includes(empId)
+        ? prev.filter((id) => id !== empId)
+        : [...prev, empId],
+    );
+  }
 
-  const selectedEmployeeId = useWatch({
-    control: form.control,
-    name: "employeeId",
-  });
-  const employeeError = form.formState.errors.employeeId?.message;
-
-  const handleSubmit = (values: LeadAssignmentFormValues) => {
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (selectedIds.length === 0) {
+      setErrorMsg("Select at least one employee to assign.");
+      return;
+    }
+    const primaryId = selectedIds[0]!;
     onAssign(
       targetLeads.map((lead) => lead.id),
-      values.employeeId,
-      values.note,
+      primaryId,
+      note.trim() || undefined,
+      selectedIds,
     );
     onClose();
-  };
+  }
 
   return (
-    <form
-      onSubmit={form.handleSubmit(handleSubmit)}
-      className="space-y-4"
-      noValidate
-    >
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       {singleLead ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-subtle px-3 py-2.5 text-xs">
           <div>
@@ -124,7 +127,7 @@ function AssignmentFormContent({
             </p>
           </div>
           <StatusBadge tone={currentAssignee ? "info" : "neutral"} size="sm">
-            Current: {currentAssignee?.name ?? "Unassigned"}
+            Primary: {currentAssignee?.name ?? "Unassigned"}
           </StatusBadge>
         </div>
       ) : (
@@ -147,35 +150,30 @@ function AssignmentFormContent({
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-foreground">
-            Employee Assignment Checklist *
+            Assign Staff ({selectedIds.length} selected — 1st is Primary Owner)
           </span>
           <SearchInput
             value={empSearch}
             onValueChange={setEmpSearch}
-            placeholder="Filter employee..."
+            placeholder="Filter staff..."
             className="w-full sm:w-48"
           />
         </div>
 
         <div
-          role="radiogroup"
-          aria-label="Employee checklist"
+          role="group"
+          aria-label="Multi-staff assignment checklist"
           className="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
         >
           {visibleEmployees.map((emp) => {
-            const isChecked = selectedEmployeeId === emp.id;
+            const isChecked = selectedIds.includes(emp.id);
+            const isPrimary = selectedIds[0] === emp.id;
             return (
               <button
                 key={emp.id}
                 type="button"
-                role="radio"
-                aria-checked={isChecked}
-                onClick={() =>
-                  form.setValue("employeeId", emp.id, {
-                    shouldValidate: true,
-                    shouldDirty: true,
-                  })
-                }
+                aria-pressed={isChecked}
+                onClick={() => toggleEmployee(emp.id)}
                 className={cn(
                   "flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   isChecked
@@ -206,9 +204,13 @@ function AssignmentFormContent({
                     <span className="truncate font-semibold text-foreground">
                       {emp.name}
                     </span>
-                    {emp.active === false ? (
-                      <span className="text-[10px] text-muted-foreground">
-                        Inactive
+                    {isPrimary ? (
+                      <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[9px] font-bold text-primary">
+                        Primary
+                      </span>
+                    ) : isChecked ? (
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-semibold text-muted-foreground">
+                        Staff
                       </span>
                     ) : null}
                   </div>
@@ -231,18 +233,20 @@ function AssignmentFormContent({
           })}
         </div>
 
-        {employeeError ? (
-          <p className="text-xs font-medium text-danger">{employeeError}</p>
+        {errorMsg ? (
+          <p className="text-xs font-medium text-danger">{errorMsg}</p>
         ) : null}
       </div>
 
-      <FormTextarea
-        control={form.control}
-        name="note"
-        label="Handover Note"
-        placeholder="Optional context for territory or follow-up handover..."
-        rows={2}
-      />
+      <div className="space-y-1">
+        <Label>Handover Note</Label>
+        <Textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Optional context for territory or follow-up handover..."
+          rows={2}
+        />
+      </div>
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
@@ -251,9 +255,7 @@ function AssignmentFormContent({
         <Button type="submit" className="gap-1.5">
           <UserCheck className="size-3.5" aria-hidden="true" />
           <span>
-            {singleLead
-              ? "Save Assignment"
-              : `Assign ${targetLeads.length} Leads`}
+            Assign {selectedIds.length > 1 ? `${selectedIds.length} Staff` : "Staff"}
           </span>
         </Button>
       </DialogFooter>
@@ -276,10 +278,10 @@ export function LeadAssignmentDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {isBulk ? "Assign Employee Checklist" : "Assign Employee"}
+            {isBulk ? "Assign Staff (Multi-Select)" : "Assign Staff"}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Check the employee to assign selected leads.
+            Select one or more staff members to assign to the selected leads.
           </DialogDescription>
         </DialogHeader>
 

@@ -37,8 +37,8 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-3",
-        bordered && "border-b border-border pb-4",
+        "flex flex-col gap-3 rounded-2xl bg-gradient-to-r from-[#0B1120] via-[#17153B] to-[#2E2978] px-5 py-4 text-white shadow-sm",
+        bordered && "border border-indigo-900/40",
         className,
       )}
     >
@@ -46,7 +46,7 @@ export function PageHeader({
         isBreadcrumbArray(breadcrumbs) ? (
           <nav
             aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
+            className="flex flex-wrap items-center gap-1 text-xs text-indigo-200/80"
           >
             {breadcrumbs.map((item, index) => {
               const isLast = index === breadcrumbs.length - 1;
@@ -54,21 +54,21 @@ export function PageHeader({
                 <Fragment key={`${item.label}-${index}`}>
                   {index > 0 ? (
                     <ChevronRight
-                      className="size-3.5 shrink-0 text-muted-foreground/70"
+                      className="size-3.5 shrink-0 text-indigo-300/70"
                       aria-hidden="true"
                     />
                   ) : null}
                   {item.href && !isLast ? (
                     <Link
                       href={item.href as Route}
-                      className="transition-colors hover:text-foreground"
+                      className="transition-colors hover:text-white"
                     >
                       {item.label}
                     </Link>
                   ) : (
                     <span
                       aria-current={isLast ? "page" : undefined}
-                      className={cn(isLast && "font-medium text-foreground")}
+                      className={cn(isLast && "font-medium text-white")}
                     >
                       {item.label}
                     </span>
@@ -78,14 +78,14 @@ export function PageHeader({
             })}
           </nav>
         ) : (
-          <div className="text-xs text-muted-foreground">{breadcrumbs}</div>
+          <div className="text-xs text-indigo-200/80">{breadcrumbs}</div>
         )
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground">
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-white">
               {title}
             </h1>
             {badge}

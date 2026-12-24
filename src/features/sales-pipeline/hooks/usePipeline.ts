@@ -14,11 +14,31 @@ import type {
   LeadManagementPriority,
   LeadManagementStoreData,
 } from "@/features/leads/types/lead.types";
+import { SEED_EMPLOYEES, SEED_PIPELINE_STORE } from "@/data/seed-v3";
+import { ensureCrmV3Bootstrapped } from "@/lib/storage/bootstrap";
+import { CRM_V3_STORAGE_KEYS } from "@/lib/storage/keys";
+import { readStorageJson, writeStorageJson } from "@/lib/storage/repository";
 import {
   EMPLOYEES_WORKSPACE_KEY,
   LEADS_WORKSPACE_KEY,
   PIPELINE_WORKSPACE_KEY,
 } from "@/lib/workspace-keys";
+
+function getStoredPipelineWorkspace(): PipelineWorkspaceStore {
+  ensureCrmV3Bootstrapped();
+  return readStorageJson<PipelineWorkspaceStore>(
+    CRM_V3_STORAGE_KEYS.pipeline,
+    SEED_PIPELINE_STORE,
+  ).data;
+}
+
+function getStoredPipelineEmployees(): readonly EmployeeRecord[] {
+  ensureCrmV3Bootstrapped();
+  return readStorageJson<readonly EmployeeRecord[]>(
+    CRM_V3_STORAGE_KEYS.employees,
+    SEED_EMPLOYEES,
+  ).data;
+}
 import { notifyCrm } from "@/stores/notification-store";
 import type { OpportunityValueFormValues } from "../schemas/opportunity.schema";
 import type {
@@ -77,20 +97,20 @@ export function usePipeline() {
     };
   }, [clientClockKey]);
 
-  const { data: employeeRecords = initialEmployeeRecords } = useQuery<
+  const { data: employeeRecords = SEED_EMPLOYEES } = useQuery<
     readonly EmployeeRecord[]
   >({
     queryKey: EMPLOYEES_WORKSPACE_KEY,
-    queryFn: async () => initialEmployeeRecords,
-    initialData: initialEmployeeRecords,
+    queryFn: async () => getStoredPipelineEmployees(),
+    initialData: getStoredPipelineEmployees,
     staleTime: Infinity,
   });
 
-  const { data: pipelineStore = getInitialPipelineWorkspaceData() } =
+  const { data: pipelineStore = SEED_PIPELINE_STORE } =
     useQuery<PipelineWorkspaceStore>({
       queryKey: PIPELINE_WORKSPACE_KEY,
-      queryFn: async () => getInitialPipelineWorkspaceData(),
-      initialData: getInitialPipelineWorkspaceData,
+      queryFn: async () => getStoredPipelineWorkspace(),
+      initialData: getStoredPipelineWorkspace,
       staleTime: Infinity,
     });
 
@@ -188,7 +208,7 @@ export function usePipeline() {
             base.overrides[target.leadId] ??
             createDefaultOpportunityOverride(target.lead, target.calls);
 
-          return {
+          const next: PipelineWorkspaceStore = {
             ...base,
             overrides: {
               ...base.overrides,
@@ -203,6 +223,8 @@ export function usePipeline() {
             },
             stageHistory: [historyEvent, ...base.stageHistory],
           };
+          writeStorageJson(CRM_V3_STORAGE_KEYS.pipeline, next);
+          return next;
         },
       );
 
@@ -268,7 +290,7 @@ export function usePipeline() {
             base.overrides[leadId] ??
             createDefaultOpportunityOverride(target.lead, target.calls);
 
-          return {
+          const next: PipelineWorkspaceStore = {
             ...base,
             overrides: {
               ...base.overrides,
@@ -283,6 +305,8 @@ export function usePipeline() {
               },
             },
           };
+          writeStorageJson(CRM_V3_STORAGE_KEYS.pipeline, next);
+          return next;
         },
       );
 

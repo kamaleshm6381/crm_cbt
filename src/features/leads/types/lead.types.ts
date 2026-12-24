@@ -1,10 +1,21 @@
 export const LEAD_CALL_OUTCOMES = [
   "NEW",
+  "ASSIGNED",
+  "CONTACTED",
+  "IN_PROGRESS",
+  "INTERESTED",
+  "FOLLOW_UP",
+  "FOLLOW_UP_REQUIRED",
+  "MEETING_REQUESTED",
+  "MEETING_SCHEDULED",
+  "PROPOSAL_REQUIRED",
+  "NEGOTIATION_IN_PROGRESS",
+  "CONVERSION_REQUESTED",
+  "LOST_REQUESTED",
   "NOT_INTERESTED",
   "IN_FUTURE",
-  "FOLLOW_UP",
-  "MEETING_SCHEDULED",
   "CONVERTED",
+  "LOST",
   "WRONG_NUMBER",
 ] as const;
 
@@ -17,11 +28,21 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export type LeadManagementStatus = LeadStatus;
 
 export const LEAD_ACTION_STATUSES = [
+  "CONTACTED",
+  "IN_PROGRESS",
+  "INTERESTED",
   "FOLLOW_UP",
+  "FOLLOW_UP_REQUIRED",
+  "MEETING_REQUESTED",
   "MEETING_SCHEDULED",
+  "PROPOSAL_REQUIRED",
+  "NEGOTIATION_IN_PROGRESS",
+  "CONVERSION_REQUESTED",
+  "LOST_REQUESTED",
   "IN_FUTURE",
   "NOT_INTERESTED",
   "WRONG_NUMBER",
+  "LOST",
   "CONVERTED",
 ] as const;
 
@@ -96,7 +117,8 @@ export type LeadDateFilterPreset =
   | "today"
   | "last_7_days"
   | "last_30_days"
-  | "this_month";
+  | "this_month"
+  | "custom";
 
 export interface LeadEmployee {
   readonly id: string;
@@ -106,6 +128,18 @@ export interface LeadEmployee {
   readonly phone: string;
   readonly initials: string;
   readonly active?: boolean;
+}
+
+export interface LeadAssignmentHistoryEntry {
+  readonly id: string;
+  readonly leadId: string;
+  readonly previousAssigneeId?: string;
+  readonly newAssigneeId: string;
+  readonly assignedById: string;
+  readonly assignedByName: string;
+  readonly roleType: "PRIMARY" | "FOLLOW_UP" | "FIELD_EXECUTIVE" | "SUPPORTING";
+  readonly reason?: string;
+  readonly timestamp: string;
 }
 
 export interface LeadRecord {
@@ -134,6 +168,14 @@ export interface LeadRecord {
   readonly latestCallId?: string;
   readonly latestCallAt?: string;
   readonly assignedEmployeeId?: string;
+  /** Preserved original creator employee ID (never overwritten on reassignment). */
+  readonly createdBy?: string;
+  readonly assignedBy?: string;
+  readonly assignedTo?: string;
+  readonly followUpOwnerId?: string;
+  readonly fieldExecutiveId?: string;
+  readonly supportingEmployeeIds?: readonly string[];
+  readonly assignmentHistory?: readonly LeadAssignmentHistoryEntry[];
   readonly nextFollowUpAt?: string;
   readonly nextMeetingAt?: string;
   readonly futureContactDate?: string;
@@ -225,6 +267,8 @@ export interface LeadFilterState {
   readonly employeeIds: readonly string[];
   readonly locations: readonly string[];
   readonly datePreset: LeadDateFilterPreset;
+  readonly customFrom?: string;
+  readonly customTo?: string;
 }
 
 export interface DeletedLeadRecord {

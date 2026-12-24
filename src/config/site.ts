@@ -1,11 +1,11 @@
 export const siteConfig = {
-  name: "Code Blaza CRM",
-  shortName: "Code Blaza",
+  name: "Screw CRM",
+  shortName: "Screw CRM",
+  companyCredit: "Designed & Developed by Code Blaza Technology",
   description:
-    "Frontend CRM platform for managing leads, location discovery, calls, follow-ups, meetings, customers, quotations, employees, and reports.",
-  locale: "en-US",
-  currency: "USD",
+    "Department-based enterprise CRM platform for leads, location discovery, calls, follow-ups, meetings, field operations, pipeline, clients, billing, and performance.",
+  locale: "en-IN",
+  currency: "INR",
 } as const;
 
 export type SiteConfig = typeof siteConfig;
-

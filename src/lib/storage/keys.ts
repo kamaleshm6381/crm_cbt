@@ -1,0 +1,55 @@
+export const CODE_BLAZA_CRM_DATA_VERSION = "4.0.0" as const;
+
+export const CRM_V3_STORAGE_KEYS = {
+  version: "code_blaza_crm_v4_version",
+  session: "code_blaza_crm_v4_session",
+  users: "code_blaza_crm_v4_users",
+  employees: "code_blaza_crm_v4_employees",
+  departments: "code_blaza_crm_v4_departments",
+  leads: "code_blaza_crm_v4_leads",
+  deletedLeads: "code_blaza_crm_v4_deleted_leads",
+  calls: "code_blaza_crm_v4_calls",
+  followUps: "code_blaza_crm_v4_followups",
+  meetings: "code_blaza_crm_v4_meetings",
+  fieldVisits: "code_blaza_crm_v4_field_visits",
+  approvals: "code_blaza_crm_v4_approvals",
+  pipeline: "code_blaza_crm_v4_pipeline",
+  clients: "code_blaza_crm_v4_clients",
+  clientLifecycle: "code_blaza_crm_v4_client_lifecycle",
+  quotations: "code_blaza_crm_v4_quotations",
+  contracts: "code_blaza_crm_v4_contracts",
+  billing: "code_blaza_crm_v4_billing",
+  performance: "code_blaza_crm_v4_performance",
+  notifications: "code_blaza_crm_v4_notifications",
+  settings: "code_blaza_crm_v4_settings",
+  activityLogs: "code_blaza_crm_v4_activity_logs",
+} as const;
+
+export const LEGACY_CRM_STORAGE_KEYS = [
+  "code_baza_crm_leads_workspace_v1",
+  "code_baza_crm_clients_workspace_v1",
+  "code-blaza-crm-ui",
+  "code_blaza_crm_v3_version",
+  "code_blaza_crm_v3_session",
+  "code_blaza_crm_v3_users",
+  "code_blaza_crm_v3_employees",
+  "code_blaza_crm_v3_departments",
+  "code_blaza_crm_v3_leads",
+  "code_blaza_crm_v3_deleted_leads",
+  "code_blaza_crm_v3_calls",
+  "code_blaza_crm_v3_followups",
+  "code_blaza_crm_v3_meetings",
+  "code_blaza_crm_v3_field_visits",
+  "code_blaza_crm_v3_pipeline",
+  "code_blaza_crm_v3_clients",
+  "code_blaza_crm_v3_quotations",
+  "code_blaza_crm_v3_contracts",
+  "code_blaza_crm_v3_billing",
+  "code_blaza_crm_v3_performance",
+  "code_blaza_crm_v3_notifications",
+  "code_blaza_crm_v3_settings",
+  "code_blaza_crm_v3_activity_logs",
+] as const;
+
+export type CrmV3StorageKey =
+  (typeof CRM_V3_STORAGE_KEYS)[keyof typeof CRM_V3_STORAGE_KEYS];

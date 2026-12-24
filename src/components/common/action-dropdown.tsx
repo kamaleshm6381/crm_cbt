@@ -128,7 +128,10 @@ export function ActionDropdown({
                   ? "destructive"
                   : "default"
               }
-              onClick={item.onClick}
+              onClick={(e) => {
+                e.stopPropagation();
+                item.onClick();
+              }}
             >
               {item.icon}
               <span>{item.label}</span>

@@ -6,6 +6,7 @@ import type { RowSelectionState } from "@tanstack/react-table";
 import { BellRing, FileText, Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useClientsManagement } from "@/features/clients/hooks/useClientsManagement";
 import { triggerConvertedClientBillingSetup } from "@/features/clients/stores/client-conversion-store";
 import { notifyCrm } from "@/stores/notification-store";
@@ -58,6 +59,8 @@ export function LeadsManagementView({
   autoOpenNewLeadForm = false,
 }: LeadsManagementViewProps = {}) {
   const router = useRouter();
+  const { session, can } = useAuth();
+  const isLeadGenerator = session?.role === "LEAD_GENERATOR";
   const initialFilters = useMemo(
     () => (initialStatuses ? { statuses: initialStatuses } : undefined),
     [initialStatuses],
@@ -404,11 +407,29 @@ export function LeadsManagementView({
     todayStr,
   ]);
 
-  const displayedLeads = useMemo(() => {
-    if (dueFilters.length === 0 || !dueFilterConfig) {
+  const roleScopedLeads = useMemo(() => {
+    if (!session) return filteredLeads;
+    if (session.role === "ADMIN" || session.role === "SALES_MANAGER") {
       return filteredLeads;
     }
-    return filteredLeads.filter((lead) => {
+    if (session.role === "LEAD_GENERATOR") {
+      return filteredLeads.filter((l) => l.createdBy === session.employeeId);
+    }
+    if (session.role === "FIELD_EXECUTIVE") {
+      return filteredLeads.filter((l) => l.fieldExecutiveId === session.employeeId);
+    }
+    return filteredLeads.filter(
+      (l) =>
+        l.assignedEmployeeId === session.employeeId ||
+        l.followUpOwnerId === session.employeeId,
+    );
+  }, [filteredLeads, session]);
+
+  const displayedLeads = useMemo(() => {
+    if (dueFilters.length === 0 || !dueFilterConfig) {
+      return roleScopedLeads;
+    }
+    return roleScopedLeads.filter((lead) => {
       if (isMeetingsView) {
         const d = meetingDateByLeadId.get(lead.id);
         const bucket = !d
@@ -479,12 +500,6 @@ export function LeadsManagementView({
         description={viewDescription}
         eyebrow={eyebrow}
         breadcrumbLabel={breadcrumbLabel}
-        restoreHref={isAllLeadsView ? "/admin/leads/deleted" : undefined}
-        deletedCount={isAllLeadsView ? deletedLeads.length : undefined}
-        onNewLead={() => {
-          setEditingLead(null);
-          setFormOpen(true);
-        }}
         onImportLeads={() => setImportOpen(true)}
         onExportLeads={() =>
           handleExport(
@@ -616,6 +631,26 @@ export function LeadsManagementView({
         </div>
       ) : null}
 
+      {can("leads", "CREATE") ? (
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-xs text-muted-foreground">
+            Showing <strong className="text-foreground">{displayedLeads.length}</strong> leads
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setEditingLead(null);
+              setFormOpen(true);
+            }}
+            className="h-9 gap-1.5 shadow-xs"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span>New Lead</span>
+          </Button>
+        </div>
+      ) : null}
+
       <LeadsToolbar
         filters={filters}
         employees={employees}
@@ -630,11 +665,11 @@ export function LeadsManagementView({
       />
 
       <LeadsBulkActionsBar
-        selectedCount={selectedIds.length}
+        selectedCount={isLeadGenerator ? 0 : selectedIds.length}
         onBulkAssign={() => setAssignmentTargets(selectedLeads)}
         onExportSelected={() => handleExport(selectedLeads, "selected")}
         onBulkDelete={
-          isAllLeadsView
+          isAllLeadsView && can("leads", "DELETE")
             ? () => setDeleteTargetLeads(selectedLeads)
             : undefined
         }
@@ -650,20 +685,36 @@ export function LeadsManagementView({
         onRowSelectionChange={setRowSelection}
         isLoading={isLoading}
         onViewDetails={(lead) => setActiveLeadId(lead.id)}
-        onEditLead={(lead) => {
-          setEditingLead(lead);
-          setFormOpen(true);
-        }}
-        onAssignLead={(lead) => setAssignmentTargets([lead])}
-        onLogCall={isMeetingsView ? undefined : (lead) => setCallTargetLead(lead)}
+        onEditLead={
+          can("leads", "EDIT") && !isLeadGenerator
+            ? (lead) => {
+                setEditingLead(lead);
+                setFormOpen(true);
+              }
+            : undefined
+        }
+        onAssignLead={
+          can("leads", "ASSIGN")
+            ? (lead) => setAssignmentTargets([lead])
+            : undefined
+        }
+        onLogCall={
+          isMeetingsView || !can("calls", "CREATE")
+            ? undefined
+            : (lead) => setCallTargetLead(lead)
+        }
         statusActionLabel={isMeetingsView ? "Update" : "Change Status"}
-        onChangeStatus={(lead) => {
-          if (isMeetingsView) {
-            setMeetingUpdateTargetLead(lead);
-          } else {
-            setStatusTargetLead(lead);
-          }
-        }}
+        onChangeStatus={
+          can("leads", "EDIT") && !isLeadGenerator
+            ? (lead) => {
+                if (isMeetingsView) {
+                  setMeetingUpdateTargetLead(lead);
+                } else {
+                  setStatusTargetLead(lead);
+                }
+              }
+            : undefined
+        }
         clientByLeadId={isConvertedView ? clientByLeadId : undefined}
         onAddQuotationToClient={
           isConvertedView
@@ -671,7 +722,9 @@ export function LeadsManagementView({
             : undefined
         }
         onDeleteLead={
-          isAllLeadsView ? (lead) => setDeleteTargetLeads([lead]) : undefined
+          isAllLeadsView && can("leads", "DELETE")
+            ? (lead) => setDeleteTargetLeads([lead])
+            : undefined
         }
         onResetFilters={handleResetAllFilters}
       />
@@ -734,8 +787,8 @@ export function LeadsManagementView({
         }}
         targetLeads={assignmentTargets}
         employees={employees}
-        onAssign={(leadIds, employeeId, note) => {
-          assignLeads(leadIds, employeeId, note);
+        onAssign={(leadIds, employeeId, note, supportingEmployeeIds) => {
+          assignLeads(leadIds, employeeId, note, supportingEmployeeIds);
           if (leadIds.length > 1) {
             setRowSelection({});
           }

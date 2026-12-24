@@ -275,10 +275,8 @@ export function LeadFormContent({
           </div>
         ) : null}
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Left Column: Business & Contact + Lead Requirements */}
-          <div className="space-y-3.5">
-            <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
+        <div className="space-y-6">
+          <section className="space-y-3 border-b border-border/70 pb-5">
               <div className="flex items-center gap-2 border-b border-border/70 pb-2">
                 <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <Building2 className="size-3.5" aria-hidden="true" />
@@ -328,7 +326,7 @@ export function LeadFormContent({
               </div>
             </section>
 
-            <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
+            <section className="space-y-3 border-b border-border/70 pb-5">
               <div className="flex items-center gap-2 border-b border-border/70 pb-2">
                 <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <Briefcase className="size-3.5" aria-hidden="true" />
@@ -338,7 +336,7 @@ export function LeadFormContent({
                 </h3>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <FormSelect
                   control={form.control}
                   name="source"
@@ -346,19 +344,11 @@ export function LeadFormContent({
                   options={sourceOptions}
                   required
                 />
-                <FormSelect
-                  control={form.control}
-                  name="priority"
-                  label="Priority"
-                  options={priorityOptions}
-                  required
-                />
                 <FormInput
                   control={form.control}
                   name="requiredService"
-                  label="Required Service"
+                  label="Required Service (Optional)"
                   placeholder="e.g. CRM Suite"
-                  required
                 />
               </div>
 
@@ -371,11 +361,8 @@ export function LeadFormContent({
                 maxLength={500}
               />
             </section>
-          </div>
 
-          {/* Right Column: Location & Address + Online Presence */}
-          <div className="space-y-3.5">
-            <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
+            <section className="space-y-3 border-b border-border/70 pb-5">
               <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-2">
                 <div className="flex items-center gap-2">
                   <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
@@ -514,7 +501,7 @@ export function LeadFormContent({
               </div>
             </section>
 
-            <section className="space-y-2.5 rounded-xl border border-border bg-card p-3.5 shadow-xs">
+            <section className="space-y-3 pb-2">
               <div className="flex items-center gap-2 border-b border-border/70 pb-2">
                 <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <Globe className="size-3.5" aria-hidden="true" />
@@ -541,7 +528,6 @@ export function LeadFormContent({
                 />
               </div>
             </section>
-          </div>
         </div>
       </div>
 

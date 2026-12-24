@@ -1,3 +1,5 @@
+import { hasModuleAccess, type CrmModule, type CrmRole } from "./permissions";
+
 export type AdminNavIconKey =
   | "layout-dashboard"
   | "users"
@@ -28,6 +30,7 @@ export interface AdminNavItem {
   readonly label: string;
   readonly href: string;
   readonly icon: AdminNavIconKey;
+  readonly module?: CrmModule;
   readonly exact?: boolean;
   readonly children?: readonly AdminNavItem[];
 }
@@ -46,140 +49,285 @@ export interface AdminUserSummary {
 }
 
 export const adminBrand = {
-  name: "CODE BAZA CRM",
-  tagline: "Admin Workspace",
+  name: "SCREW CRM",
+  tagline: "by Code Blaza Technology",
 } as const;
 
 export const adminProfilePlaceholder: AdminUserSummary = {
-  name: "Aarav Mehta",
-  email: "admin@codebazacrm.com",
+  name: "Vikramaditya Rao",
+  email: "admin@codeblaza.in",
   role: "Administrator",
-  initials: "AM",
+  initials: "VR",
 };
 
 export const adminNavSections: readonly AdminNavSection[] = [
   {
     id: "main-menu",
-    label: "MAIN MENU",
+    label: "WORKSPACE",
     items: [
       {
         id: "dashboard",
         label: "Dashboard",
         href: "/admin",
         icon: "layout-dashboard",
+        module: "dashboard",
         exact: true,
       },
       {
+        id: "user-management",
+        label: "Users & Employees",
+        href: "/admin/users",
+        icon: "user-cog",
+        module: "users",
+      },
+      {
+        id: "departments",
+        label: "Departments",
+        href: "/admin/departments",
+        icon: "building-2",
+        module: "departments",
+      },
+    ],
+  },
+  {
+    id: "sales-operations",
+    label: "SALES & OPERATIONS",
+    items: [
+      {
         id: "sales-lead-management",
-        label: "Sales & Lead Management",
+        label: "Leads",
         href: "/admin/leads",
-        icon: "users",
+        icon: "user-plus",
+        module: "leads",
         children: [
           {
             id: "all-leads",
             label: "All Leads",
             href: "/admin/leads",
             icon: "users",
+            module: "leads",
             exact: true,
           },
           {
-            id: "call-management",
-            label: "Call Management",
-            href: "/admin/call-management",
-            icon: "phone-call",
-          },
-          {
-            id: "follow-up-management",
-            label: "Follow-up Management",
-            href: "/admin/follow-ups",
-            icon: "clock",
-          },
-          {
-            id: "meeting-scheduled",
-            label: "Meeting Scheduled",
-            href: "/admin/meetings",
-            icon: "calendar",
-          },
-          {
             id: "converted-leads",
-            label: "Converted",
+            label: "Converted Leads",
             href: "/admin/leads/converted",
             icon: "check-circle-2",
+            module: "leads",
           },
           {
             id: "future-leads",
             label: "Future Leads",
             href: "/admin/leads/future",
             icon: "calendar-clock",
+            module: "leads",
           },
           {
             id: "not-interested",
             label: "Not Interested",
             href: "/admin/leads/not-interested",
             icon: "user-x",
+            module: "leads",
           },
           {
             id: "invalid-leads",
             label: "Invalid Leads",
             href: "/admin/leads/invalid",
             icon: "phone-off",
+            module: "leads",
           },
           {
             id: "deleted-leads",
             label: "Deleted History",
             href: "/admin/leads/deleted",
             icon: "rotate-ccw",
+            module: "leads",
           },
         ],
       },
       {
-        id: "client-management",
-        label: "Client Management",
-        href: "/admin/clients",
-        icon: "building-2",
+        id: "call-management",
+        label: "Calls",
+        href: "/admin/call-management",
+        icon: "phone-call",
+        module: "calls",
         children: [
           {
-            id: "all-clients",
-            label: "All Clients",
-            href: "/admin/clients",
-            icon: "users",
+            id: "call-queue",
+            label: "New Leads Queue",
+            href: "/admin/call-management",
+            icon: "phone-call",
+            module: "calls",
             exact: true,
           },
           {
-            id: "client-billing",
-            label: "Billing & Invoices",
-            href: "/admin/clients/billing",
-            icon: "receipt",
-          },
-          {
-            id: "client-notifications",
-            label: "Monthly & Yearly Alerts",
-            href: "/admin/clients/notifications",
-            icon: "bell-ring",
+            id: "call-history",
+            label: "Call History",
+            href: "/admin/call-history",
+            icon: "phone",
+            module: "calls",
           },
         ],
+      },
+      {
+        id: "follow-ups",
+        label: "Follow-ups",
+        href: "/admin/follow-ups",
+        icon: "clock",
+        module: "follow_ups",
+      },
+      {
+        id: "meetings",
+        label: "Meetings",
+        href: "/admin/meetings",
+        icon: "calendar",
+        module: "meetings",
+      },
+      {
+        id: "meeting-assignments",
+        label: "Meeting Assignment Center",
+        href: "/admin/meeting-assignments",
+        icon: "calendar-clock",
+        module: "meeting_assignments",
+      },
+      {
+        id: "approvals",
+        label: "Manager Approvals",
+        href: "/admin/approvals",
+        icon: "check-circle-2",
+        module: "approvals",
+      },
+      {
+        id: "field-operations",
+        label: "Field Operations",
+        href: "/admin/field-operations",
+        icon: "map-pin",
+        module: "field_operations",
+      },
+      {
+        id: "sales-pipeline",
+        label: "Sales Pipeline",
+        href: "/admin/sales-pipeline",
+        icon: "kanban",
+        module: "sales_pipeline",
+      },
+      {
+        id: "location-explorer",
+        label: "Location Explorer",
+        href: "/admin/location-explorer",
+        icon: "map-pin",
+        module: "location_explorer",
       },
     ],
   },
   {
-    id: "general",
-    label: "GENERAL",
+    id: "clients-revenue",
+    label: "CLIENTS & REVENUE",
     items: [
+      {
+        id: "clients",
+        label: "Clients",
+        href: "/admin/clients",
+        icon: "building-2",
+        module: "clients",
+        exact: true,
+      },
+      {
+        id: "confirmed-lifecycle",
+        label: "Confirmed Lifecycle",
+        href: "/admin/clients/confirmed",
+        icon: "check-circle-2",
+        module: "clients",
+      },
+      {
+        id: "quotations",
+        label: "Quotations",
+        href: "/admin/quotations",
+        icon: "file-text",
+        module: "quotations",
+      },
+      {
+        id: "billing",
+        label: "Billing & Invoices",
+        href: "/admin/clients/billing",
+        icon: "receipt",
+        module: "billing",
+      },
+      {
+        id: "renewals",
+        label: "Renewals",
+        href: "/admin/renewals",
+        icon: "rotate-ccw",
+        module: "renewals",
+      },
+      {
+        id: "client-alerts",
+        label: "Due Alerts",
+        href: "/admin/clients/notifications",
+        icon: "bell-ring",
+        module: "renewals",
+      },
+    ],
+  },
+  {
+    id: "analytics-system",
+    label: "ANALYTICS & SYSTEM",
+    items: [
+      {
+        id: "performance",
+        label: "Performance",
+        href: "/admin/performance",
+        icon: "bar-chart-3",
+        module: "performance",
+      },
+      {
+        id: "reports",
+        label: "Reports",
+        href: "/admin/reports",
+        icon: "folder-kanban",
+        module: "reports",
+      },
       {
         id: "notifications",
         label: "Notifications",
         href: "/admin/notifications",
         icon: "bell",
+        module: "notifications",
       },
       {
         id: "settings",
         label: "Settings",
         href: "/admin/settings",
         icon: "settings",
+        module: "settings",
       },
     ],
   },
 ] as const;
+
+export function getVisibleAdminNavSections(
+  role?: CrmRole,
+): readonly AdminNavSection[] {
+  if (!role) {
+    return adminNavSections;
+  }
+  return adminNavSections
+    .map((section) => {
+      const items = section.items
+        .filter((item) => !item.module || hasModuleAccess(role, item.module))
+        .map((item) => {
+          if (!item.children) {
+            return item;
+          }
+          const visibleChildren = item.children.filter(
+            (child) => !child.module || hasModuleAccess(role, child.module),
+          );
+          return { ...item, children: visibleChildren };
+        });
+      return { ...section, items };
+    })
+    .filter((section) => section.items.length > 0);
+}
 
 export function flattenNavItems(items: readonly AdminNavItem[]): AdminNavItem[] {
   return items.flatMap((item) =>
@@ -228,8 +376,8 @@ export function getAdminRouteMeta(pathname: string): AdminRouteMeta {
           return {
             title: matchedChild.label,
             breadcrumbs: [
-              { label: "Admin", href: "/admin" },
-              { label: item.label, href: "/admin/leads" },
+              { label: "Screw CRM", href: "/admin" },
+              { label: item.label, href: item.href },
               { label: matchedChild.label },
             ],
           };
@@ -241,7 +389,7 @@ export function getAdminRouteMeta(pathname: string): AdminRouteMeta {
           return {
             title: item.label,
             breadcrumbs: [
-              { label: "Admin", href: "/admin" },
+              { label: "Screw CRM", href: "/admin" },
               { label: item.label },
             ],
           };
@@ -252,7 +400,7 @@ export function getAdminRouteMeta(pathname: string): AdminRouteMeta {
           return {
             title: item.label,
             breadcrumbs: [
-              { label: "Admin", href: "/admin" },
+              { label: "Screw CRM", href: "/admin" },
               { label: item.label },
             ],
           };
@@ -261,7 +409,7 @@ export function getAdminRouteMeta(pathname: string): AdminRouteMeta {
         return {
           title: item.label,
           breadcrumbs: [
-            { label: "Admin", href: "/admin" },
+            { label: "Screw CRM", href: "/admin" },
             { label: item.label, href: item.href },
             { label: "Details" },
           ],
@@ -270,23 +418,8 @@ export function getAdminRouteMeta(pathname: string): AdminRouteMeta {
     }
   }
 
-  if (
-    pathname === "/admin/call-history" ||
-    pathname.startsWith("/admin/call-history/")
-  ) {
-    return {
-      title: "Call Management",
-      breadcrumbs: [
-        { label: "Admin", href: "/admin" },
-        { label: "Sales & Lead Management", href: "/admin/leads" },
-        { label: "Call Management" },
-      ],
-    };
-  }
-
   return {
-    title: "Admin",
-    breadcrumbs: [{ label: "Admin", href: "/admin" }],
+    title: "Screw CRM",
+    breadcrumbs: [{ label: "Screw CRM", href: "/admin" }],
   };
 }
-

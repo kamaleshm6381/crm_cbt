@@ -55,7 +55,13 @@ import {
   validateStageDraftTotal,
 } from "../utils/client.utils";
 
-export const CLIENTS_LOCAL_STORAGE_KEY = "code_baza_crm_clients_workspace_v1";
+import {
+  buildV3ClientsWorkspaceSeed,
+  ensureCrmV3Bootstrapped,
+} from "@/lib/storage/bootstrap";
+import { CRM_V3_STORAGE_KEYS } from "@/lib/storage/keys";
+
+export const CLIENTS_LOCAL_STORAGE_KEY = CRM_V3_STORAGE_KEYS.clients;
 
 const emptySubscribe = () => () => {};
 
@@ -63,15 +69,16 @@ function readStoredClientsData(): ClientWorkspaceStoreData | null {
   if (typeof window === "undefined") {
     return null;
   }
+  ensureCrmV3Bootstrapped();
   try {
     const raw = window.localStorage.getItem(CLIENTS_LOCAL_STORAGE_KEY);
     if (!raw) {
-      return null;
+      return buildV3ClientsWorkspaceSeed();
     }
     const parsed: unknown = JSON.parse(raw);
-    return normalizeClientWorkspaceStore(parsed);
+    return normalizeClientWorkspaceStore(parsed) ?? buildV3ClientsWorkspaceSeed();
   } catch {
-    return null;
+    return buildV3ClientsWorkspaceSeed();
   }
 }
 

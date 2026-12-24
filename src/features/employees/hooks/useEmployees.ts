@@ -45,15 +45,28 @@ function getInitialLeadsDataSnapshot(): LeadManagementStoreData {
   };
 }
 
+import { SEED_EMPLOYEES } from "@/data/seed-v3";
+import { ensureCrmV3Bootstrapped } from "@/lib/storage/bootstrap";
+import { CRM_V3_STORAGE_KEYS } from "@/lib/storage/keys";
+import { readStorageJson, writeStorageJson } from "@/lib/storage/repository";
+
+function getStoredEmployees(): readonly EmployeeRecord[] {
+  ensureCrmV3Bootstrapped();
+  return readStorageJson<readonly EmployeeRecord[]>(
+    CRM_V3_STORAGE_KEYS.employees,
+    SEED_EMPLOYEES,
+  ).data;
+}
+
 export function useEmployees() {
   const queryClient = useQueryClient();
 
-  const { data: employees = initialEmployeeRecords } = useQuery({
+  const { data: employees = SEED_EMPLOYEES } = useQuery({
     queryKey: EMPLOYEES_WORKSPACE_KEY,
     queryFn: () =>
       queryClient.getQueryData<readonly EmployeeRecord[]>(
         EMPLOYEES_WORKSPACE_KEY,
-      ) ?? initialEmployeeRecords,
+      ) ?? getStoredEmployees(),
     staleTime: Infinity,
   });
 
@@ -73,7 +86,11 @@ export function useEmployees() {
     ) => {
       queryClient.setQueryData<readonly EmployeeRecord[]>(
         EMPLOYEES_WORKSPACE_KEY,
-        (current) => updater(current ?? initialEmployeeRecords),
+        (current) => {
+          const next = updater(current ?? getStoredEmployees());
+          writeStorageJson(CRM_V3_STORAGE_KEYS.employees, next);
+          return next;
+        },
       );
     },
     [queryClient],

@@ -24,51 +24,68 @@ import type {
 
 export const LEAD_STATUS_TONE_MAP: Record<LeadStatus, StatusTone> = {
   NEW: "info",
+  ASSIGNED: "info",
+  CONTACTED: "default",
+  IN_PROGRESS: "default",
+  INTERESTED: "default",
+  FOLLOW_UP: "warning",
+  FOLLOW_UP_REQUIRED: "warning",
+  MEETING_REQUESTED: "info",
+  MEETING_SCHEDULED: "default",
+  PROPOSAL_REQUIRED: "warning",
+  NEGOTIATION_IN_PROGRESS: "warning",
+  CONVERSION_REQUESTED: "success",
+  LOST_REQUESTED: "danger",
   NOT_INTERESTED: "neutral",
   IN_FUTURE: "info",
-  FOLLOW_UP: "warning",
-  MEETING_SCHEDULED: "default",
   CONVERTED: "success",
+  LOST: "danger",
   WRONG_NUMBER: "danger",
 };
 
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
-  NEW: "New Lead (Ready to Call)",
+  NEW: "New Lead (Unassigned)",
+  ASSIGNED: "Assigned",
+  CONTACTED: "Contacted",
+  IN_PROGRESS: "In Progress",
+  INTERESTED: "Interested",
+  FOLLOW_UP: "Follow-up Scheduled",
+  FOLLOW_UP_REQUIRED: "Follow-up Required",
+  MEETING_REQUESTED: "Meeting Requested",
+  MEETING_SCHEDULED: "Meeting Scheduled",
+  PROPOSAL_REQUIRED: "Proposal Required",
+  NEGOTIATION_IN_PROGRESS: "Negotiation In Progress",
+  CONVERSION_REQUESTED: "Conversion Requested (Pending Manager)",
+  LOST_REQUESTED: "Lost Requested (Pending Manager)",
   NOT_INTERESTED: "Not Interested",
   IN_FUTURE: "Future Lead",
-  FOLLOW_UP: "Follow-up Scheduled",
-  MEETING_SCHEDULED: "Meeting Scheduled / Reschedule",
-  CONVERTED: "Converted",
+  CONVERTED: "Converted (Approved)",
+  LOST: "Lost (Approved)",
   WRONG_NUMBER: "Wrong Number",
 };
 
 export const CALL_OUTCOME_TONE_MAP: Record<CallOutcome, StatusTone> = {
-  NEW: "info",
-  NOT_INTERESTED: "neutral",
-  IN_FUTURE: "info",
-  FOLLOW_UP: "warning",
-  MEETING_SCHEDULED: "default",
-  CONVERTED: "success",
-  WRONG_NUMBER: "danger",
+  ...LEAD_STATUS_TONE_MAP,
 };
 
 export const CALL_OUTCOME_LABELS: Record<CallOutcome, string> = {
-  NEW: "New Lead (Pending Call)",
-  NOT_INTERESTED: "Not Interested",
-  IN_FUTURE: "Future Lead",
-  FOLLOW_UP: "Follow-up / Reschedule",
-  MEETING_SCHEDULED: "Meeting Scheduled / Reschedule",
-  CONVERTED: "Converted",
-  WRONG_NUMBER: "Wrong Number",
+  ...LEAD_STATUS_LABELS,
 };
 
 export const LEAD_ACTION_STATUS_OPTIONS: readonly SelectOption[] = [
-  { label: "Follow-up", value: "FOLLOW_UP" },
+  { label: "Contacted", value: "CONTACTED" },
+  { label: "Interested", value: "INTERESTED" },
+  { label: "Follow-up Required", value: "FOLLOW_UP_REQUIRED" },
+  { label: "Follow-up Scheduled", value: "FOLLOW_UP" },
+  { label: "Meeting Requested", value: "MEETING_REQUESTED" },
   { label: "Meeting Scheduled", value: "MEETING_SCHEDULED" },
+  { label: "Proposal Required", value: "PROPOSAL_REQUIRED" },
+  { label: "Negotiation In Progress", value: "NEGOTIATION_IN_PROGRESS" },
+  { label: "Request Conversion (Manager Approval)", value: "CONVERSION_REQUESTED" },
+  { label: "Request Lost Lead (Manager Approval)", value: "LOST_REQUESTED" },
   { label: "Future Lead", value: "IN_FUTURE" },
   { label: "Not Interested", value: "NOT_INTERESTED" },
   { label: "Invalid Leads (Wrong Number)", value: "WRONG_NUMBER" },
-  { label: "Converted", value: "CONVERTED" },
 ];
 
 export const LEAD_MEETING_MODE_LABELS: Record<LeadMeetingMode, string> = {
@@ -237,6 +254,8 @@ export function matchesLeadDatePreset(
   isoDate: string,
   preset: LeadDateFilterPreset,
   referenceDate: Date,
+  customFrom?: string,
+  customTo?: string,
 ): boolean {
   if (preset === "all") {
     return true;
@@ -251,6 +270,12 @@ export function matchesLeadDatePreset(
   }
   if (preset === "this_month") {
     return isSameMonth(date, referenceDate);
+  }
+  if (preset === "custom") {
+    const dayStr = isoDate.slice(0, 10);
+    if (customFrom && dayStr < customFrom) return false;
+    if (customTo && dayStr > customTo) return false;
+    return true;
   }
 
   const daysDiff = differenceInCalendarDays(referenceDate, date);

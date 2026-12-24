@@ -5,6 +5,7 @@ import { FilterDropdown, type FilterOption } from "@/components/common/filter-dr
 import { SearchInput } from "@/components/common/search-input";
 import { Toolbar } from "@/components/layout/toolbar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -26,11 +27,22 @@ import {
 
 const STATUS_OPTION_LABELS: Record<LeadStatus, string> = {
   NEW: "New Lead",
+  ASSIGNED: "Assigned",
+  CONTACTED: "Contacted",
+  IN_PROGRESS: "In Progress",
+  INTERESTED: "Interested",
   FOLLOW_UP: "Follow-up",
+  FOLLOW_UP_REQUIRED: "Follow-up Required",
+  MEETING_REQUESTED: "Meeting Requested",
   MEETING_SCHEDULED: "Meeting Scheduled",
+  PROPOSAL_REQUIRED: "Proposal Required",
+  NEGOTIATION_IN_PROGRESS: "Negotiation",
+  CONVERSION_REQUESTED: "Conversion Requested",
+  LOST_REQUESTED: "Lost Requested",
   NOT_INTERESTED: "Not Interested",
   IN_FUTURE: "Future Lead",
   WRONG_NUMBER: "Invalid Leads",
+  LOST: "Lost",
   CONVERTED: "Converted",
 };
 
@@ -40,9 +52,10 @@ const DATE_PRESET_OPTIONS: ReadonlyArray<{
 }> = [
   { label: "All Dates", value: "all" },
   { label: "Today", value: "today" },
+  { label: "This Month", value: "this_month" },
   { label: "Last 7 days", value: "last_7_days" },
   { label: "Last 30 days", value: "last_30_days" },
-  { label: "This Month", value: "this_month" },
+  { label: "Custom", value: "custom" },
 ];
 
 export interface LeadsToolbarProps {
@@ -217,6 +230,30 @@ export function LeadsToolbar({
           ))}
         </SelectContent>
       </Select>
+
+      {filters.datePreset === "custom" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="date"
+            aria-label="Custom start date"
+            value={filters.customFrom ?? ""}
+            onChange={(e) =>
+              onFiltersChange({ ...filters, customFrom: e.target.value })
+            }
+            className="h-9 w-36 bg-surface text-xs"
+          />
+          <span className="text-xs text-muted-foreground">to</span>
+          <Input
+            type="date"
+            aria-label="Custom end date"
+            value={filters.customTo ?? ""}
+            onChange={(e) =>
+              onFiltersChange({ ...filters, customTo: e.target.value })
+            }
+            className="h-9 w-36 bg-surface text-xs"
+          />
+        </div>
+      ) : null}
     </Toolbar>
   );
 }

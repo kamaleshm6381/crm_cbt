@@ -38,6 +38,11 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  icons: {
+    icon: "/logo tab.png",
+    shortcut: "/logo tab.png",
+    apple: "/logo tab.png",
+  },
 };
 
 export default function RootLayout({

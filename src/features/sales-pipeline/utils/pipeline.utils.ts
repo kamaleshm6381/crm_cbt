@@ -424,14 +424,29 @@ export function deriveStageFromLeadStatus(
   switch (lead.status) {
     case "CONVERTED":
       return "CONVERTED";
+    case "CONVERSION_REQUESTED":
+    case "NEGOTIATION_IN_PROGRESS":
+      return "NEGOTIATION";
+    case "PROPOSAL_REQUIRED":
+      return "PROPOSAL_SENT";
+    case "LOST":
+    case "LOST_REQUESTED":
     case "NOT_INTERESTED":
     case "IN_FUTURE":
     case "WRONG_NUMBER":
       return "LOST";
     case "MEETING_SCHEDULED":
+    case "MEETING_REQUESTED":
       return "MEETING_SCHEDULED";
     case "FOLLOW_UP":
+    case "FOLLOW_UP_REQUIRED":
       return "FOLLOW_UP";
+    case "INTERESTED":
+      return "INTERESTED";
+    case "CONTACTED":
+    case "IN_PROGRESS":
+      return "CONTACTED";
+    case "ASSIGNED":
     case "NEW":
       return callsForLead.length > 0 ? "CONTACTED" : "NEW_LEAD";
   }
